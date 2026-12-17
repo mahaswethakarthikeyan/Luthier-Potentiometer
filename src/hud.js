@@ -1,0 +1,528 @@
+import { LOGICAL_WIDTH, LOGICAL_HEIGHT } from './state.js';
+import { getMotorVoltages } from './benchScene.js';
+
+export const PALETTE = Object.freeze({
+  bgTop: '#1e1611',
+  bgBottom: '#120d0a',
+  woodLine: 'rgba(212, 168, 83, 0.05)',
+  panelBg: 'rgba(18, 12, 9, 0.92)',
+  panelBorder: '#5c432e',
+  brass: '#e2b65e',
+  brassDark: '#967130',
+  cream: '#f7efe0',
+  muted: '#c2b29b',
+  green: '#72df93',
+  red: '#ec6f63',
+  amber: '#f0b254',
+});
+
+export const FONT_UI = '"Segoe UI", system-ui, -apple-system, sans-serif';
+export const FONT_NUM = 'ui-monospace, "Cascadia Mono", "Consolas", monospace';
+
+export const RESTART_BUTTON_GEOMETRY = Object.freeze({
+  x: LOGICAL_WIDTH / 2 - 145,
+  y: LOGICAL_HEIGHT / 2 + 78,
+  w: 290,
+  h: 52,
+});
+
+export const DBG_BUTTON_GEOMETRY = Object.freeze({
+  x: 924,
+  y: 28,
+  w: 86,
+  h: 46,
+});
+
+export const FX_BUTTON_GEOMETRY = Object.freeze({
+  x: 1020,
+  y: 28,
+  w: 94,
+  h: 46,
+});
+
+export const MUTE_BUTTON_GEOMETRY = Object.freeze({
+  x: 1124,
+  y: 28,
+  w: 116,
+  h: 46,
+});
+
+export const TITLE_LEVEL1_BTN = Object.freeze({
+  x: LOGICAL_WIDTH / 2 - 320,
+  y: LOGICAL_HEIGHT / 2 + 44,
+  w: 300,
+  h: 108,
+});
+
+export const TITLE_LEVEL2_BTN = Object.freeze({
+  x: LOGICAL_WIDTH / 2 + 20,
+  y: LOGICAL_HEIGHT / 2 + 44,
+  w: 300,
+  h: 108,
+});
+
+export const END_LEVEL1_BTN = Object.freeze({
+  x: LOGICAL_WIDTH / 2 - 190,
+  y: LOGICAL_HEIGHT / 2 + 142,
+  w: 178,
+  h: 36,
+});
+
+export const END_LEVEL2_BTN = Object.freeze({
+  x: LOGICAL_WIDTH / 2 + 12,
+  y: LOGICAL_HEIGHT / 2 + 142,
+  w: 178,
+  h: 36,
+});
+
+export function drawPanel(ctx, x, y, w, h, borderColor = PALETTE.panelBorder, bgColor = PALETTE.panelBg) {
+  ctx.fillStyle = bgColor;
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 10);
+  ctx.fill();
+  ctx.stroke();
+}
+
+function getButtonInteraction(state, rect) {
+  const p = state.uiPointer;
+  if (!p) return { hovered: false, active: false };
+  const hovered =
+    p.x >= rect.x && p.x <= rect.x + rect.w && p.y >= rect.y && p.y <= rect.y + rect.h;
+  return { hovered, active: hovered && p.down };
+}
+
+export function drawMeterBar(ctx, x, y, w, h, ratio, fillColor) {
+  const clamped = Math.max(0, Math.min(1, ratio));
+  ctx.fillStyle = '#100c09';
+  ctx.strokeStyle = PALETTE.panelBorder;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  if (clamped > 0) {
+    ctx.fillStyle = fillColor;
+    ctx.beginPath();
+    ctx.roundRect(x + 2, y + 2, Math.max(4, (w - 4) * clamped), h - 4, 4);
+    ctx.fill();
+  }
+}
+
+export function drawTitleScreen(ctx, state) {
+  const cx = LOGICAL_WIDTH / 2;
+  const cy = LOGICAL_HEIGHT / 2;
+
+  ctx.fillStyle = 'rgba(10, 7, 5, 0.52)';
+  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+  drawPanel(ctx, cx - 380, cy - 220, 760, 440);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = PALETTE.brass;
+  ctx.font = `600 16px ${FONT_UI}`;
+  ctx.fillText('G0554 // ACOUSTIC WORKSHOP BENCH', cx, cy - 160);
+
+  ctx.fillStyle = PALETTE.cream;
+  ctx.font = `700 44px ${FONT_UI}`;
+  ctx.fillText('Luthier Potentiometer', cx, cy - 102);
+
+  ctx.fillStyle = PALETTE.muted;
+  ctx.font = `400 18px ${FONT_UI}`;
+  ctx.fillText('Slide the fret rail wiper to split twin-motor voltage & clear calibration gates.', cx, cy - 52);
+
+  const r1 = state.records?.level1 || { bestScore: 0, bestTimeLeft: 0 };
+  const r2 = state.records?.level2 || { bestScore: 0, bestTimeLeft: 0 };
+
+  drawLevelCard(ctx, TITLE_LEVEL1_BTN, state, {
+    badge: 'LEVEL 1  (PRESS 1)',
+    title: 'Guided Workshop',
+    subtitle: '250kΩ • Gentle Turns',
+    record: `Best: ${r1.bestScore} pts  •  ${r1.bestTimeLeft.toFixed(1)}s`,
+    accent: PALETTE.green,
+  });
+
+  drawLevelCard(ctx, TITLE_LEVEL2_BTN, state, {
+    badge: 'LEVEL 2  (PRESS 2)',
+    title: 'Tension Gauntlet',
+    subtitle: '500kΩ • Multi-Node & Sweeps',
+    record: `Best: ${r2.bestScore} pts  •  ${r2.bestTimeLeft.toFixed(1)}s`,
+    accent: PALETTE.brass,
+  });
+
+  const pulse = 0.65 + 0.35 * Math.sin(state.elapsed * 3.2);
+  ctx.fillStyle = `rgba(226, 182, 94, ${pulse.toFixed(3)})`;
+  ctx.font = `600 15.5px ${FONT_UI}`;
+  ctx.fillText('Click a Stage Card or Press 1 / 2 / Space to Begin', cx, cy + 178);
+
+  ctx.fillStyle = PALETTE.muted;
+  ctx.font = `400 12.5px ${FONT_UI}`;
+  ctx.fillText('Controls: Drag Rail / Knob  •  A/D or ←/→ (Shift: Fine)  •  M: Mute  •  F1: Debug', cx, cy + 202);
+}
+
+function drawLevelCard(ctx, rect, state, { badge, title, subtitle, record, accent }) {
+  const { hovered, active } = getButtonInteraction(state, rect);
+  const yOffset = active ? 2 : hovered ? -2 : 0;
+
+  ctx.save();
+  ctx.translate(0, yOffset);
+  ctx.fillStyle = active ? '#140e0a' : hovered ? '#261b14' : '#1b130e';
+  ctx.strokeStyle = hovered ? '#fff1d6' : accent;
+  ctx.lineWidth = hovered ? 2.5 : 2;
+  ctx.beginPath();
+  ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  const cx = rect.x + rect.w / 2;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = accent;
+  ctx.font = `700 13px ${FONT_UI}`;
+  ctx.fillText(badge, cx, rect.y + 24);
+
+  ctx.fillStyle = PALETTE.cream;
+  ctx.font = `700 20px ${FONT_UI}`;
+  ctx.fillText(title, cx, rect.y + 50);
+
+  ctx.fillStyle = PALETTE.muted;
+  ctx.font = `500 13px ${FONT_UI}`;
+  ctx.fillText(subtitle, cx, rect.y + 72);
+
+  ctx.fillStyle = PALETTE.brass;
+  ctx.font = `600 12.5px ${FONT_NUM}`;
+  ctx.fillText(record, cx, rect.y + 94);
+  ctx.restore();
+}
+
+export function drawTransitionScreen(ctx, state) {
+  const cx = LOGICAL_WIDTH / 2;
+  const cy = LOGICAL_HEIGHT / 2;
+  const duration = state.transition?.duration || 1.45;
+  const progress = Math.max(0, Math.min(1, state.screenTime / duration));
+
+  ctx.fillStyle = 'rgba(10, 7, 5, 0.72)';
+  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+  drawPanel(ctx, cx - 320, cy - 130, 640, 260);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = PALETTE.green;
+  ctx.font = `700 34px ${FONT_UI}`;
+  ctx.fillText('STAGE 1 COMPLETE', cx, cy - 54);
+
+  ctx.fillStyle = PALETTE.cream;
+  ctx.font = `500 18px ${FONT_UI}`;
+  ctx.fillText('Switching bench bus to 18V — Stage 2: Multi-Node Gauntlet', cx, cy - 10);
+
+  drawMeterBar(ctx, cx - 200, cy + 24, 400, 18, progress, PALETTE.brass);
+
+  ctx.fillStyle = PALETTE.muted;
+  ctx.font = `600 15px ${FONT_NUM}`;
+  ctx.fillText(`Current Score: ${state.score}`, cx, cy + 78);
+}
+
+export function drawHudPills(ctx, state) {
+  drawStagePill(ctx, state);
+  drawTimerComboPill(ctx, state);
+  drawDebugButton(ctx, state);
+  drawFxButton(ctx, state);
+  drawMuteButton(ctx, state);
+}
+
+function drawStagePill(ctx, state) {
+  drawPanel(ctx, 40, 28, 356, 46);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = PALETTE.brass;
+  ctx.font = `700 14.5px ${FONT_UI}`;
+  ctx.fillText(`STAGE ${state.level}/2  •  ${state.level === 1 ? '250kΩ' : '500kΩ'}`, 56, 56);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = PALETTE.cream;
+  ctx.font = `700 15px ${FONT_NUM}`;
+  ctx.fillText(`SCORE ${state.score}`, 380, 56);
+}
+
+function drawTimerComboPill(ctx, state) {
+  drawPanel(ctx, 418, 28, 382, 46);
+  const lowTime = state.timeLeft < 8.0;
+  const flash = state.juiceEnabled ? state.timerFlash || 0 : 0;
+
+  if (flash > 0.02) {
+    ctx.save();
+    ctx.strokeStyle = `rgba(114, 223, 147, ${flash.toFixed(2)})`;
+    ctx.fillStyle = `rgba(114, 223, 147, ${(flash * 0.22).toFixed(2)})`;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(418, 28, 382, 46, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = flash > 0.2 ? PALETTE.green : lowTime ? PALETTE.red : PALETTE.cream;
+  ctx.font = `700 17px ${FONT_NUM}`;
+  ctx.fillText(`TIME ${state.timeLeft.toFixed(1)}s`, 436, 57);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = state.combo > 0 ? PALETTE.green : PALETTE.muted;
+  ctx.font = `700 15.5px ${FONT_NUM}`;
+  ctx.fillText(`COMBO ${state.combo} (x${state.multiplier.toFixed(1)})`, 782, 57);
+}
+
+function drawDebugButton(ctx, state) {
+  const { x, y, w, h } = DBG_BUTTON_GEOMETRY;
+  const { hovered, active } = getButtonInteraction(state, DBG_BUTTON_GEOMETRY);
+  drawPanel(
+    ctx,
+    x,
+    y + (active ? 1 : 0),
+    w,
+    h,
+    hovered ? PALETTE.amber : PALETTE.panelBorder,
+    hovered ? 'rgba(34, 24, 17, 0.96)' : PALETTE.panelBg
+  );
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = state.debugEnabled || hovered ? PALETTE.amber : PALETTE.muted;
+  ctx.font = `700 13px ${FONT_UI}`;
+  ctx.fillText('DBG (F1)', x + w / 2, y + 28 + (active ? 1 : 0));
+}
+
+function drawFxButton(ctx, state) {
+  const { x, y, w, h } = FX_BUTTON_GEOMETRY;
+  const { hovered, active } = getButtonInteraction(state, FX_BUTTON_GEOMETRY);
+  drawPanel(
+    ctx,
+    x,
+    y + (active ? 1 : 0),
+    w,
+    h,
+    hovered ? PALETTE.green : PALETTE.panelBorder,
+    hovered ? 'rgba(34, 24, 17, 0.96)' : PALETTE.panelBg
+  );
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = state.juiceEnabled ? PALETTE.green : hovered ? PALETTE.cream : PALETTE.muted;
+  ctx.font = `700 13px ${FONT_UI}`;
+  ctx.fillText(state.juiceEnabled ? 'FX ON (J)' : 'FX OFF (J)', x + w / 2, y + 28 + (active ? 1 : 0));
+}
+
+function drawMuteButton(ctx, state) {
+  const { x, y, w, h } = MUTE_BUTTON_GEOMETRY;
+  const { hovered, active } = getButtonInteraction(state, MUTE_BUTTON_GEOMETRY);
+  drawPanel(
+    ctx,
+    x,
+    y + (active ? 1 : 0),
+    w,
+    h,
+    hovered ? PALETTE.brass : PALETTE.panelBorder,
+    hovered ? 'rgba(34, 24, 17, 0.96)' : PALETTE.panelBg
+  );
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = state.muted ? (hovered ? PALETTE.cream : PALETTE.muted) : PALETTE.brass;
+  ctx.font = `700 13px ${FONT_UI}`;
+  ctx.fillText(state.muted ? 'MUTED (M)' : 'AUDIO (M)', x + w / 2, y + 28 + (active ? 1 : 0));
+}
+
+export function drawReadoutPanel(ctx, state) {
+  const px = 846;
+  const pw = 372;
+  const halfW = (pw - 14) / 2;
+  const { voltageA, voltageB } = getMotorVoltages(state);
+  const ratioA = state.voltageTotal > 0 ? voltageA / state.voltageTotal : 0.5;
+  const ratioB = state.voltageTotal > 0 ? voltageB / state.voltageTotal : 0.5;
+  const bipolar = (state.potValue * 2 - 1).toFixed(2);
+  const inRange = state.rig.inTolerance;
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = PALETTE.muted;
+  ctx.font = `600 12px ${FONT_UI}`;
+  ctx.fillText('TWIN-MOTOR VOLTAGE SPLIT', px, 476);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = inRange ? PALETTE.green : PALETTE.amber;
+  ctx.font = `700 13px ${FONT_NUM}`;
+  ctx.fillText(`WIPER ${state.potValue.toFixed(2)} (${Number(bipolar) >= 0 ? '+' : ''}${bipolar})`, px + pw, 476);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = PALETTE.cream;
+  ctx.font = `600 12.5px ${FONT_NUM}`;
+  ctx.fillText(`L-MOTOR ${voltageA.toFixed(1)}V`, px, 498);
+  ctx.fillText(`R-MOTOR ${voltageB.toFixed(1)}V`, px + halfW + 14, 498);
+
+  drawMeterBar(ctx, px, 505, halfW, 16, ratioA, '#e28452');
+  drawMeterBar(ctx, px + halfW + 14, 505, halfW, 16, ratioB, PALETTE.brass);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = PALETTE.muted;
+  ctx.font = `600 12px ${FONT_UI}`;
+  ctx.fillText(`TRACK PROGRESS (${Math.round(state.rig.trackProgress * 100)}%)`, px, 545);
+  ctx.textAlign = 'right';
+  ctx.font = `600 12px ${FONT_NUM}`;
+  ctx.fillText(`${Math.round(state.rig.speed)} px/s`, px + pw, 545);
+  drawMeterBar(ctx, px, 552, pw, 16, state.rig.trackProgress, inRange ? PALETTE.green : PALETTE.amber);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = PALETTE.muted;
+  ctx.font = `600 12px ${FONT_UI}`;
+  ctx.fillText(`CIRCUIT STABILITY (${Math.round(state.stability * 100)}%)`, px, 592);
+  const stabColor = state.stability > 0.45 ? PALETTE.brass : PALETTE.red;
+  drawMeterBar(ctx, px, 599, pw, 16, state.stability, stabColor);
+
+  ctx.fillStyle = PALETTE.muted;
+  ctx.font = `400 11.5px ${FONT_UI}`;
+  ctx.fillText('Drag rail/knob  •  A/D or ←/→ (Shift: Fine)  •  1/2/3: Snap  •  R: Restart', px, 646);
+}
+
+export function drawLevel1Prompts(ctx, state) {
+  let prompt = '';
+  if (state.gatesPassed < 2) {
+    prompt = 'GUIDE: Slide the copper rail (or A/D) into the green band to balance Left & Right motors';
+  } else if (state.gatesPassed < 4) {
+    prompt = 'GUIDE: Clear brass gates inside the green band to build Combos & +2.0s timer bonus';
+  } else {
+    prompt = 'GUIDE: Route around the vibrating red string to keep your combo streak intact';
+  }
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(20, 14, 10, 0.78)';
+  ctx.strokeStyle = 'rgba(114, 223, 147, 0.5)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(142, 654, 556, 30, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = PALETTE.cream;
+  ctx.font = `500 12.5px ${FONT_UI}`;
+  ctx.fillText(prompt, 420, 673);
+  ctx.restore();
+}
+
+export function drawDebugOverlay(ctx, state) {
+  const { voltageA, voltageB } = getMotorVoltages(state);
+  const splitA = state.voltageTotal > 0 ? Math.round((voltageA / state.voltageTotal) * 100) : 50;
+  const splitB = 100 - splitA;
+  const bipolar = (state.potValue * 2 - 1).toFixed(3);
+  const err = Math.abs(state.potValue - state.targetValue).toFixed(3);
+
+  const bx = 40;
+  const by = 84;
+  ctx.save();
+  ctx.fillStyle = 'rgba(10, 7, 5, 0.88)';
+  ctx.strokeStyle = PALETTE.amber;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, 356, 112, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = PALETTE.amber;
+  ctx.font = `700 12px ${FONT_NUM}`;
+  ctx.fillText(`DEBUG TELEMETRY  •  FPS: ${Math.round(state.fps)}`, bx + 12, by + 22);
+
+  ctx.fillStyle = PALETTE.cream;
+  ctx.font = `500 12px ${FONT_NUM}`;
+  ctx.fillText(`WIPER : ${state.potValue.toFixed(3)} (${Number(bipolar) >= 0 ? '+' : ''}${bipolar})`, bx + 12, by + 44);
+  ctx.fillText(`TARGET: ${state.targetValue.toFixed(3)}  ERR: ${err} (TOL ${state.tolerance.toFixed(3)})`, bx + 12, by + 63);
+  ctx.fillText(`MOTORS: L ${voltageA.toFixed(2)}V (${splitA}%) | R ${voltageB.toFixed(2)}V (${splitB}%)`, bx + 12, by + 82);
+  ctx.fillText(`STATE : ${state.screen} | SPD ${Math.round(state.rig.speed)} | PROG ${Math.round(state.rig.trackProgress * 100)}%`, bx + 12, by + 101);
+  ctx.restore();
+}
+
+export function drawOutcomeScreen(ctx, state, isWin) {
+  const cx = LOGICAL_WIDTH / 2;
+  const cy = LOGICAL_HEIGHT / 2;
+
+  ctx.fillStyle = 'rgba(10, 7, 5, 0.74)';
+  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+  drawPanel(ctx, cx - 360, cy - 210, 720, 420);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = isWin ? PALETTE.green : PALETTE.red;
+  ctx.font = `700 44px ${FONT_UI}`;
+  ctx.fillText(isWin ? 'CALIBRATION COMPLETE' : 'RUN FAILED', cx, cy - 126);
+
+  ctx.fillStyle = PALETTE.cream;
+  ctx.font = `500 20px ${FONT_UI}`;
+  ctx.fillText(
+    state.outcomeReason || (isWin ? 'All workshop stages completed.' : 'Workshop calibration failed.'),
+    cx,
+    cy - 78
+  );
+
+  const stats = [
+    ['FINAL SCORE', `${state.score}`],
+    ['BEST COMBO', `${state.maxCombo}x`],
+    ['GATES CLEARED', `${state.gatesPassed}`],
+    ['TIME LEFT', `${state.timeLeft.toFixed(1)}s`],
+  ];
+
+  const colW = 160;
+  const startX = cx - colW * 1.5;
+  stats.forEach(([label, val], idx) => {
+    const sx = startX + idx * colW;
+    ctx.fillStyle = PALETTE.muted;
+    ctx.font = `600 13px ${FONT_UI}`;
+    ctx.fillText(label, sx, cy - 16);
+
+    ctx.fillStyle = PALETTE.brass;
+    ctx.font = `700 26px ${FONT_NUM}`;
+    ctx.fillText(val, sx, cy + 18);
+  });
+
+  const btn = RESTART_BUTTON_GEOMETRY;
+  const restartUi = getButtonInteraction(state, btn);
+  const btnY = btn.y + (restartUi.active ? 2 : restartUi.hovered ? -1 : 0);
+  const btnGrad = ctx.createLinearGradient(btn.x, btnY, btn.x, btnY + btn.h);
+  btnGrad.addColorStop(0, restartUi.hovered ? '#f2cc7a' : '#e2b65e');
+  btnGrad.addColorStop(1, restartUi.active ? '#8b6522' : '#9b732b');
+  ctx.fillStyle = btnGrad;
+  ctx.strokeStyle = restartUi.hovered ? '#fff1d6' : '#f2d08a';
+  ctx.lineWidth = restartUi.hovered ? 2.5 : 2;
+  ctx.beginPath();
+  ctx.roundRect(btn.x, btnY, btn.w, btn.h, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#140e0a';
+  ctx.font = `700 20px ${FONT_UI}`;
+  ctx.fillText(isWin ? 'PLAY AGAIN  (R)' : 'INSTANT RESTART  (R)', cx, btnY + 33);
+
+  [
+    [END_LEVEL1_BTN, 'STAGE 1  (1)'],
+    [END_LEVEL2_BTN, 'STAGE 2  (2)'],
+  ].forEach(([b, label]) => {
+    const ui = getButtonInteraction(state, b);
+    const by = b.y + (ui.active ? 1 : 0);
+    ctx.fillStyle = ui.active ? '#16100c' : ui.hovered ? '#33241a' : '#241a13';
+    ctx.strokeStyle = ui.hovered ? PALETTE.brass : PALETTE.brassDark;
+    ctx.lineWidth = ui.hovered ? 2 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(b.x, by, b.w, b.h, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = ui.hovered ? PALETTE.brass : PALETTE.cream;
+    ctx.font = `600 13px ${FONT_UI}`;
+    ctx.fillText(label, b.x + b.w / 2, by + 23);
+  });
+
+  const activeKey = state.level === 2 ? 'level2' : 'level1';
+  const rec = state.records?.[activeKey] || { bestScore: 0, bestTimeLeft: 0 };
+  ctx.fillStyle = PALETTE.muted;
+  ctx.font = `500 13px ${FONT_UI}`;
+  ctx.fillText(
+    `Stage ${state.level} Best: ${rec.bestScore} pts (${rec.bestTimeLeft.toFixed(1)}s left)  •  Esc: Title`,
+    cx,
+    cy + 198
+  );
+}
