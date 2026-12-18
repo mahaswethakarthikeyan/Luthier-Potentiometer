@@ -459,10 +459,23 @@ export function drawOutcomeScreen(ctx, state, isWin) {
   const cx = LOGICAL_WIDTH / 2;
   const cy = LOGICAL_HEIGHT / 2;
 
-  ctx.fillStyle = 'rgba(10, 7, 5, 0.74)';
+  ctx.fillStyle = isWin ? 'rgba(8, 13, 11, 0.76)' : 'rgba(16, 8, 9, 0.80)';
   ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-  drawPanel(ctx, cx - 360, cy - 210, 720, 420);
+  const cardX = cx - 360;
+  const cardY = cy - 210;
+  const cardW = 720;
+  const cardH = 420;
+  const cardBg = isWin ? 'rgba(13, 22, 18, 0.96)' : 'rgba(26, 14, 16, 0.96)';
+  const cardBorder = isWin ? '#58c47e' : '#d45d55';
+
+  ctx.save();
+  ctx.shadowColor = isWin ? 'rgba(0, 0, 0, 0.6)' : 'rgba(12, 2, 4, 0.72)';
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 12;
+  drawPanel(ctx, cardX, cardY, cardW, cardH, cardBorder, cardBg);
+  ctx.restore();
 
   ctx.textAlign = 'center';
   ctx.fillStyle = isWin ? PALETTE.green : PALETTE.red;
