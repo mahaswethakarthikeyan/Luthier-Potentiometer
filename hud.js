@@ -125,8 +125,8 @@ function getButtonTransition(id, state, rect) {
 
 export function drawMeterBar(ctx, x, y, w, h, ratio, fillColor) {
   const clamped = Math.max(0, Math.min(1, ratio));
-  ctx.fillStyle = '#100c09';
-  ctx.strokeStyle = PALETTE.panelBorder;
+  ctx.fillStyle = '#161b26';
+  ctx.strokeStyle = '#4b5563';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 6);
@@ -134,9 +134,16 @@ export function drawMeterBar(ctx, x, y, w, h, ratio, fillColor) {
   ctx.stroke();
 
   if (clamped > 0) {
+    const fillW = Math.max(4, (w - 4) * clamped);
     ctx.fillStyle = fillColor;
     ctx.beginPath();
-    ctx.roundRect(x + 2, y + 2, Math.max(4, (w - 4) * clamped), h - 4, 4);
+    ctx.roundRect(x + 2, y + 2, fillW, h - 4, 4);
+    ctx.fill();
+
+    // Subtle top sheen so filled status bars match the high-contrast UI
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.beginPath();
+    ctx.roundRect(x + 2, y + 2, fillW, Math.max(2, (h - 4) * 0.35), 3);
     ctx.fill();
   }
 }
@@ -381,7 +388,7 @@ export function drawReadoutPanel(ctx, state) {
   ctx.fillText(`L-MOTOR ${voltageA.toFixed(1)}V`, px, 498);
   ctx.fillText(`R-MOTOR ${voltageB.toFixed(1)}V`, px + halfW + 14, 498);
 
-  drawMeterBar(ctx, px, 505, halfW, 16, ratioA, '#ff945c');
+  drawMeterBar(ctx, px, 505, halfW, 16, ratioA, '#ff9c66');
   drawMeterBar(ctx, px + halfW + 14, 505, halfW, 16, ratioB, PALETTE.brass);
 
   ctx.textAlign = 'left';
@@ -398,7 +405,7 @@ export function drawReadoutPanel(ctx, state) {
   ctx.fillStyle = '#eef2f7';
   ctx.font = `700 12px ${FONT_UI}`;
   ctx.fillText(`CIRCUIT STABILITY (${Math.round(state.stability * 100)}%)`, px, 592);
-  const stabColor = state.stability > 0.45 ? PALETTE.brass : PALETTE.red;
+  const stabColor = state.stability > 0.7 ? PALETTE.green : state.stability > 0.4 ? PALETTE.brass : PALETTE.red;
   drawMeterBar(ctx, px, 599, pw, 16, state.stability, stabColor);
 
   ctx.fillStyle = PALETTE.muted;
