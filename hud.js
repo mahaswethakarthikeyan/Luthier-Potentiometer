@@ -155,9 +155,15 @@ export function drawTitleScreen(ctx, state) {
   ctx.font = `600 16px ${FONT_UI}`;
   ctx.fillText('G0554 // ACOUSTIC WORKSHOP BENCH', cx, cy - 160);
 
-  ctx.fillStyle = PALETTE.cream;
+  ctx.save();
   ctx.font = `700 44px ${FONT_UI}`;
+  ctx.shadowColor = 'rgba(255, 210, 106, 0.42)';
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 2;
+  ctx.fillStyle = PALETTE.cream;
   ctx.fillText('Luthier Potentiometer', cx, cy - 102);
+  ctx.restore();
 
   ctx.fillStyle = PALETTE.muted;
   ctx.font = `400 18px ${FONT_UI}`;
