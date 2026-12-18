@@ -5,15 +5,15 @@ export const PALETTE = Object.freeze({
   bgTop: '#1e1611',
   bgBottom: '#120d0a',
   woodLine: 'rgba(212, 168, 83, 0.05)',
-  panelBg: 'rgba(18, 12, 9, 0.92)',
-  panelBorder: '#5c432e',
-  brass: '#e2b65e',
-  brassDark: '#967130',
-  cream: '#f7efe0',
-  muted: '#c2b29b',
-  green: '#72df93',
-  red: '#ec6f63',
-  amber: '#f0b254',
+  panelBg: 'rgba(11, 13, 19, 0.94)',
+  panelBorder: '#7c6449',
+  brass: '#ffd26a',
+  brassDark: '#9e7834',
+  cream: '#ffffff',
+  muted: '#d8cfc0',
+  green: '#7ef0a0',
+  red: '#ff7b72',
+  amber: '#ffbe5c',
 });
 
 export const FONT_UI = '"Segoe UI", system-ui, -apple-system, sans-serif';
@@ -267,13 +267,13 @@ export function drawHudPills(ctx, state) {
 function drawStagePill(ctx, state) {
   drawPanel(ctx, 40, 28, 356, 46);
   ctx.textAlign = 'left';
-  ctx.fillStyle = PALETTE.brass;
+  ctx.fillStyle = PALETTE.cream;
   ctx.font = `700 14.5px ${FONT_UI}`;
   ctx.fillText(`STAGE ${state.level}/2  •  ${state.level === 1 ? '250kΩ' : '500kΩ'}`, 56, 56);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = PALETTE.cream;
-  ctx.font = `700 15px ${FONT_NUM}`;
+  ctx.fillStyle = '#ffe066';
+  ctx.font = `700 16px ${FONT_NUM}`;
   ctx.fillText(`SCORE ${state.score}`, 380, 56);
 }
 
@@ -357,8 +357,8 @@ export function drawReadoutPanel(ctx, state) {
   const inRange = state.rig.inTolerance;
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = PALETTE.muted;
-  ctx.font = `600 12px ${FONT_UI}`;
+  ctx.fillStyle = '#eef2f7';
+  ctx.font = `700 12px ${FONT_UI}`;
   ctx.fillText('TWIN-MOTOR VOLTAGE SPLIT', px, 476);
 
   ctx.textAlign = 'right';
@@ -368,25 +368,26 @@ export function drawReadoutPanel(ctx, state) {
 
   ctx.textAlign = 'left';
   ctx.fillStyle = PALETTE.cream;
-  ctx.font = `600 12.5px ${FONT_NUM}`;
+  ctx.font = `700 12.5px ${FONT_NUM}`;
   ctx.fillText(`L-MOTOR ${voltageA.toFixed(1)}V`, px, 498);
   ctx.fillText(`R-MOTOR ${voltageB.toFixed(1)}V`, px + halfW + 14, 498);
 
-  drawMeterBar(ctx, px, 505, halfW, 16, ratioA, '#e28452');
+  drawMeterBar(ctx, px, 505, halfW, 16, ratioA, '#ff945c');
   drawMeterBar(ctx, px + halfW + 14, 505, halfW, 16, ratioB, PALETTE.brass);
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = PALETTE.muted;
-  ctx.font = `600 12px ${FONT_UI}`;
+  ctx.fillStyle = '#eef2f7';
+  ctx.font = `700 12px ${FONT_UI}`;
   ctx.fillText(`TRACK PROGRESS (${Math.round(state.rig.trackProgress * 100)}%)`, px, 545);
   ctx.textAlign = 'right';
-  ctx.font = `600 12px ${FONT_NUM}`;
+  ctx.fillStyle = PALETTE.brass;
+  ctx.font = `700 12px ${FONT_NUM}`;
   ctx.fillText(`${Math.round(state.rig.speed)} px/s`, px + pw, 545);
   drawMeterBar(ctx, px, 552, pw, 16, state.rig.trackProgress, inRange ? PALETTE.green : PALETTE.amber);
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = PALETTE.muted;
-  ctx.font = `600 12px ${FONT_UI}`;
+  ctx.fillStyle = '#eef2f7';
+  ctx.font = `700 12px ${FONT_UI}`;
   ctx.fillText(`CIRCUIT STABILITY (${Math.round(state.stability * 100)}%)`, px, 592);
   const stabColor = state.stability > 0.45 ? PALETTE.brass : PALETTE.red;
   drawMeterBar(ctx, px, 599, pw, 16, state.stability, stabColor);
