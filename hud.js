@@ -305,11 +305,11 @@ function drawTimerComboPill(ctx, state) {
   ctx.fillText(`COMBO ${state.combo} (x${state.multiplier.toFixed(1)})`, 782, 57);
 }
 
-function drawHudTogglePill(ctx, id, rect, state, { label, baseTextColor, hoverBorder, activeTextColor }) {
+function drawHudTogglePill(ctx, id, rect, state, { label, baseTextColor, baseBorder = '#4b5563', hoverBorder = '#8b99ab', activeTextColor }) {
   const { hoverT, activeT } = getButtonTransition(id, state, rect);
   const yOff = lerp(0, 1.5, activeT);
-  const border = lerpHex(PALETTE.panelBorder, hoverBorder, hoverT);
-  const bg = lerpHex(lerpHex('#120c09', '#241a13', hoverT), '#0d0907', activeT);
+  const border = lerpHex(baseBorder, hoverBorder, hoverT);
+  const bg = lerpHex(lerpHex('#12161f', '#1d2432', hoverT), '#0d1017', activeT);
   const textColor = lerpHex(baseTextColor, activeTextColor, hoverT);
 
   drawPanel(ctx, rect.x, rect.y + yOff, rect.w, rect.h, border, bg);
@@ -322,27 +322,30 @@ function drawHudTogglePill(ctx, id, rect, state, { label, baseTextColor, hoverBo
 function drawDebugButton(ctx, state) {
   drawHudTogglePill(ctx, 'hud-dbg', DBG_BUTTON_GEOMETRY, state, {
     label: 'DBG (F1)',
-    baseTextColor: state.debugEnabled ? PALETTE.amber : PALETTE.muted,
-    hoverBorder: PALETTE.amber,
-    activeTextColor: PALETTE.amber,
+    baseTextColor: state.debugEnabled ? PALETTE.amber : '#9aa6b8',
+    baseBorder: state.debugEnabled ? '#7c6234' : '#4b5563',
+    hoverBorder: state.debugEnabled ? PALETTE.amber : '#8b99ab',
+    activeTextColor: state.debugEnabled ? PALETTE.amber : '#dce4ef',
   });
 }
 
 function drawFxButton(ctx, state) {
   drawHudTogglePill(ctx, 'hud-fx', FX_BUTTON_GEOMETRY, state, {
     label: state.juiceEnabled ? 'FX ON (J)' : 'FX OFF (J)',
-    baseTextColor: state.juiceEnabled ? PALETTE.green : PALETTE.muted,
-    hoverBorder: PALETTE.green,
-    activeTextColor: state.juiceEnabled ? PALETTE.green : PALETTE.cream,
+    baseTextColor: state.juiceEnabled ? '#8fd4a4' : '#9aa6b8',
+    baseBorder: '#4b5563',
+    hoverBorder: state.juiceEnabled ? '#7ef0a0' : '#8b99ab',
+    activeTextColor: state.juiceEnabled ? PALETTE.green : '#dce4ef',
   });
 }
 
 function drawMuteButton(ctx, state) {
   drawHudTogglePill(ctx, 'hud-mute', MUTE_BUTTON_GEOMETRY, state, {
     label: state.muted ? 'MUTED (M)' : 'AUDIO (M)',
-    baseTextColor: state.muted ? PALETTE.muted : PALETTE.brass,
-    hoverBorder: PALETTE.brass,
-    activeTextColor: state.muted ? PALETTE.cream : PALETTE.brass,
+    baseTextColor: state.muted ? '#8b95a5' : '#b8c2d1',
+    baseBorder: '#4b5563',
+    hoverBorder: '#8b99ab',
+    activeTextColor: '#e2e8f0',
   });
 }
 
@@ -536,15 +539,15 @@ export function drawOutcomeScreen(ctx, state, isWin) {
   ].forEach(([id, b, label]) => {
     const ui = getButtonTransition(id, state, b);
     const by = b.y + lerp(lerp(0, -1, ui.hoverT), 1.5, ui.activeT);
-    ctx.fillStyle = lerpHex(lerpHex('#241a13', '#36261b', ui.hoverT), '#16100c', ui.activeT);
-    ctx.strokeStyle = lerpHex(PALETTE.brassDark, PALETTE.brass, ui.hoverT);
-    ctx.lineWidth = lerp(1.5, 2.1, ui.hoverT);
+    ctx.fillStyle = lerpHex(lerpHex('#151922', '#212836', ui.hoverT), '#0f1219', ui.activeT);
+    ctx.strokeStyle = lerpHex('#4f5b6e', '#8b9bb0', ui.hoverT);
+    ctx.lineWidth = lerp(1.5, 2.0, ui.hoverT);
     ctx.beginPath();
     ctx.roundRect(b.x, by, b.w, b.h, 6);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = lerpHex(PALETTE.cream, PALETTE.brass, ui.hoverT);
+    ctx.fillStyle = lerpHex('#a8b3c4', '#e2e8f0', ui.hoverT);
     ctx.font = `600 13px ${FONT_UI}`;
     ctx.fillText(label, b.x + b.w / 2, by + 23);
   });
