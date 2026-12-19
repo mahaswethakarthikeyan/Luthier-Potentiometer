@@ -490,8 +490,14 @@ function drawCopperWiperRails(ctx, state) {
   ctx.fill();
   ctx.stroke();
 
-  // Contact carbon brushes glowing lightly on rails
+  // Contact carbon brushes with gentle idle energized pulse
+  const idleGlow = 0.5 + 0.5 * Math.sin((state.elapsed || 0) * 3.1);
   [railY1, railY2].forEach((ry) => {
+    ctx.fillStyle = `rgba(255, 224, 163, ${(0.18 + idleGlow * 0.22).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(wiperX, ry, 6.5 + idleGlow * 1.5 + startPulse * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.fillStyle = '#ffe0a3';
     ctx.beginPath();
     ctx.arc(wiperX, ry, 3.5 + startPulse * 1.2, 0, Math.PI * 2);
@@ -717,6 +723,10 @@ export function drawWorkshopTrackAndRig(ctx, state, track) {
   // Racing Rig
   const rig = state.rig;
   const rigStart = rig.startAnim || 0;
+  const t = state.elapsed || 0;
+  const idleBreath = Math.sin(t * 2.8);
+  const idlePulse = 0.5 + 0.5 * Math.sin(t * 3.4);
+
   ctx.save();
   ctx.translate(rig.x, rig.y);
   ctx.rotate(rig.heading);
@@ -731,6 +741,9 @@ export function drawWorkshopTrackAndRig(ctx, state, track) {
     ctx.stroke();
     // Gentle forward launch stretch
     ctx.scale(1 + wave * 0.12, 1 - wave * 0.08);
+  } else {
+    // Subtle alive idle breathing & gentle engine hum
+    ctx.scale(1 + idleBreath * 0.02, 1 - idleBreath * 0.02);
   }
 
   // Drop shadow
@@ -762,8 +775,16 @@ export function drawWorkshopTrackAndRig(ctx, state, track) {
   ctx.closePath();
   ctx.fill();
 
-  // Tolerance status LED on rig roof
-  ctx.fillStyle = rig.inTolerance ? '#6bd48a' : '#e06458';
+  // Tolerance status LED on rig roof with soft breathing halo
+  const ledColor = rig.inTolerance ? '#6bd48a' : '#e06458';
+  ctx.fillStyle = rig.inTolerance
+    ? `rgba(107, 212, 138, ${(0.18 + idlePulse * 0.25).toFixed(2)})`
+    : `rgba(224, 100, 88, ${(0.22 + idlePulse * 0.28).toFixed(2)})`;
+  ctx.beginPath();
+  ctx.arc(-2, 0, 6.2 + idlePulse * 1.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = ledColor;
   ctx.beginPath();
   ctx.arc(-2, 0, 3.8, 0, Math.PI * 2);
   ctx.fill();
