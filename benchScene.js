@@ -465,13 +465,22 @@ function drawCopperWiperRails(ctx, state) {
     p &&
     (p.draggingRail ||
       (p.x >= railLeft - 34 && p.x <= railRight + 34 && p.y >= railY1 - 34 && p.y <= railY2 + 34));
+  const startPulse = state.wiperStartAnim || 0;
+
+  ctx.save();
+  if (startPulse > 0.01) {
+    const scale = 1 + Math.sin(startPulse * Math.PI) * 0.08;
+    ctx.translate(wiperX, (railY1 + railY2) / 2);
+    ctx.scale(scale, scale);
+    ctx.translate(-wiperX, -(railY1 + railY2) / 2);
+  }
 
   ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
   ctx.fillRect(wiperX - 15, railY1 - 10, 30, 52);
 
   const carriageGrad = ctx.createLinearGradient(wiperX - 16, 0, wiperX + 16, 0);
   carriageGrad.addColorStop(0, '#8b692b');
-  carriageGrad.addColorStop(0.5, railHovered ? '#fff1d6' : '#f0cc7a');
+  carriageGrad.addColorStop(0.5, railHovered || startPulse > 0.2 ? '#fff1d6' : '#f0cc7a');
   carriageGrad.addColorStop(1, '#8b692b');
   ctx.fillStyle = carriageGrad;
   ctx.strokeStyle = p?.draggingRail ? '#72df93' : railHovered ? '#ffe0a3' : '#3b2816';
@@ -485,9 +494,10 @@ function drawCopperWiperRails(ctx, state) {
   [railY1, railY2].forEach((ry) => {
     ctx.fillStyle = '#ffe0a3';
     ctx.beginPath();
-    ctx.arc(wiperX, ry, 3.5, 0, Math.PI * 2);
+    ctx.arc(wiperX, ry, 3.5 + startPulse * 1.2, 0, Math.PI * 2);
     ctx.fill();
   });
+  ctx.restore();
 
   // Braided copper lead wires running from rail ends toward the twin motors
   drawCopperLeadWire(ctx, railLeft, railY1, 108, 560, '#d87a4a');
@@ -706,9 +716,22 @@ export function drawWorkshopTrackAndRig(ctx, state, track) {
 
   // Racing Rig
   const rig = state.rig;
+  const rigStart = rig.startAnim || 0;
   ctx.save();
   ctx.translate(rig.x, rig.y);
   ctx.rotate(rig.heading);
+
+  if (rigStart > 0.01) {
+    const wave = Math.sin(rigStart * Math.PI);
+    // Subtle launch ripple behind rear wheels
+    ctx.strokeStyle = `rgba(255, 210, 106, ${(rigStart * 0.65).toFixed(2)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(-14, 0, 8 + (1 - rigStart) * 14, Math.PI * 0.65, Math.PI * 1.35);
+    ctx.stroke();
+    // Gentle forward launch stretch
+    ctx.scale(1 + wave * 0.12, 1 - wave * 0.08);
+  }
 
   // Drop shadow
   ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
