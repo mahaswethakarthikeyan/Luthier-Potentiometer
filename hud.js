@@ -2,8 +2,8 @@ import { LOGICAL_WIDTH, LOGICAL_HEIGHT } from './state.js';
 import { getMotorVoltages } from './benchScene.js';
 
 export const PALETTE = Object.freeze({
-  bgTop: '#1e1611',
-  bgBottom: '#120d0a',
+  bgTop: '#131824',
+  bgBottom: '#0b0d13',
   woodLine: 'rgba(212, 168, 83, 0.05)',
   panelBg: 'rgba(11, 13, 19, 0.94)',
   panelBorder: '#5c6b80',
@@ -155,7 +155,7 @@ export function drawTitleScreen(ctx, state) {
   const cx = LOGICAL_WIDTH / 2;
   const cy = LOGICAL_HEIGHT / 2;
 
-  ctx.fillStyle = 'rgba(10, 7, 5, 0.52)';
+  ctx.fillStyle = 'rgba(11, 13, 19, 0.62)';
   ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
   drawPanel(ctx, cx - 380, cy - 220, 760, 440);
@@ -211,8 +211,8 @@ export function drawTitleScreen(ctx, state) {
 function drawLevelCard(ctx, id, rect, state, { badge, title, subtitle, record, accent }) {
   const { hoverT, activeT } = getButtonTransition(id, state, rect);
   const yOffset = lerp(lerp(0, -2.5, hoverT), 2, activeT);
-  const baseFill = lerpHex('#1b130e', '#2a1e16', hoverT);
-  const fill = lerpHex(baseFill, '#130d09', activeT);
+  const baseFill = lerpHex('#131824', '#1d2536', hoverT);
+  const fill = lerpHex(baseFill, '#0d1018', activeT);
   const stroke = lerpHex(accent, '#fff1d6', hoverT * 0.85);
 
   ctx.save();
@@ -251,7 +251,7 @@ export function drawTransitionScreen(ctx, state) {
   const duration = state.transition?.duration || 1.45;
   const progress = Math.max(0, Math.min(1, state.screenTime / duration));
 
-  ctx.fillStyle = 'rgba(10, 7, 5, 0.72)';
+  ctx.fillStyle = 'rgba(11, 13, 19, 0.74)';
   ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
   drawPanel(ctx, cx - 320, cy - 130, 640, 260);
