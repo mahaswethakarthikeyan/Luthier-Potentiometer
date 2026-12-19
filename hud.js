@@ -211,12 +211,24 @@ export function drawTitleScreen(ctx, state) {
 function drawLevelCard(ctx, id, rect, state, { badge, title, subtitle, record, accent }) {
   const { hoverT, activeT } = getButtonTransition(id, state, rect);
   const yOffset = lerp(lerp(0, -2.5, hoverT), 2, activeT);
+  const scale = lerp(lerp(1, 1.02, hoverT), 0.985, activeT);
+  const idleFloat = Math.sin((state.elapsed || 0) * 2.2 + (id === 'title-l2' ? 1.4 : 0)) * 1.2 * (1 - hoverT);
   const baseFill = lerpHex('#131824', '#1d2536', hoverT);
   const fill = lerpHex(baseFill, '#0d1018', activeT);
   const stroke = lerpHex(accent, '#fff1d6', hoverT * 0.85);
+  const cx = rect.x + rect.w / 2;
+  const cy = rect.y + rect.h / 2;
 
   ctx.save();
-  ctx.translate(0, yOffset);
+  ctx.translate(cx, cy + yOffset + idleFloat);
+  ctx.scale(scale, scale);
+  ctx.translate(-cx, -cy);
+
+  if (hoverT > 0.02) {
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 14 * hoverT;
+  }
+
   ctx.fillStyle = fill;
   ctx.strokeStyle = stroke;
   ctx.lineWidth = lerp(2, 2.6, hoverT);
@@ -224,8 +236,8 @@ function drawLevelCard(ctx, id, rect, state, { badge, title, subtitle, record, a
   ctx.roundRect(rect.x, rect.y, rect.w, rect.h, UI_RADIUS);
   ctx.fill();
   ctx.stroke();
+  ctx.shadowBlur = 0;
 
-  const cx = rect.x + rect.w / 2;
   ctx.textAlign = 'center';
   ctx.fillStyle = accent;
   ctx.font = `700 13px ${FONT_UI}`;
@@ -253,6 +265,17 @@ export function drawTransitionScreen(ctx, state) {
 
   ctx.fillStyle = 'rgba(11, 13, 19, 0.74)';
   ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+  if (state.juiceEnabled && state.screenTime < 0.75) {
+    const t = state.screenTime / 0.75;
+    ctx.save();
+    ctx.strokeStyle = `rgba(126, 240, 160, ${((1 - t) * 0.65).toFixed(2)})`;
+    ctx.lineWidth = 4 * (1 - t) + 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 120 + t * 260, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   drawPanel(ctx, cx - 320, cy - 130, 640, 260);
 
@@ -469,6 +492,17 @@ export function drawOutcomeScreen(ctx, state, isWin) {
   ctx.fillStyle = isWin ? 'rgba(8, 13, 11, 0.76)' : 'rgba(16, 8, 9, 0.80)';
   ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
+  if (isWin && state.juiceEnabled && state.screenTime < 0.85) {
+    const t = state.screenTime / 0.85;
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 210, 106, ${((1 - t) * 0.65).toFixed(2)})`;
+    ctx.lineWidth = 4 * (1 - t) + 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 140 + t * 290, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   const cardX = cx - 360;
   const cardY = cy - 210;
   const cardW = 720;
@@ -520,8 +554,17 @@ export function drawOutcomeScreen(ctx, state, isWin) {
   const btn = RESTART_BUTTON_GEOMETRY;
   const restartUi = getButtonTransition('end-restart', state, btn);
   const btnY = btn.y + lerp(lerp(0, -1.5, restartUi.hoverT), 2, restartUi.activeT);
+  const btnScale = lerp(lerp(1, 1.025, restartUi.hoverT), 0.98, restartUi.activeT);
+  const btnCx = btn.x + btn.w / 2;
+  const btnCy = btnY + btn.h / 2;
   const topColor = lerpHex(lerpHex('#e2b65e', '#f5d284', restartUi.hoverT), '#c89c46', restartUi.activeT);
   const botColor = lerpHex(lerpHex('#9b732b', '#b58835', restartUi.hoverT), '#7e5c1f', restartUi.activeT);
+
+  ctx.save();
+  ctx.translate(btnCx, btnCy);
+  ctx.scale(btnScale, btnScale);
+  ctx.translate(-btnCx, -btnCy);
+
   const btnGrad = ctx.createLinearGradient(btn.x, btnY, btn.x, btnY + btn.h);
   btnGrad.addColorStop(0, topColor);
   btnGrad.addColorStop(1, botColor);
@@ -533,9 +576,29 @@ export function drawOutcomeScreen(ctx, state, isWin) {
   ctx.fill();
   ctx.stroke();
 
+  // Subtle idle diagonal sheen sweep across primary menu button
+  const sheenPhase = ((state.elapsed || 0) * 0.55) % 2.4;
+  if (sheenPhase < 1.0) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(btn.x + 2, btnY + 2, btn.w - 4, btn.h - 4, UI_RADIUS - 2);
+    ctx.clip();
+    const sx = btn.x - 60 + sheenPhase * (btn.w + 120);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.beginPath();
+    ctx.moveTo(sx, btnY);
+    ctx.lineTo(sx + 28, btnY);
+    ctx.lineTo(sx + 8, btnY + btn.h);
+    ctx.lineTo(sx - 20, btnY + btn.h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   ctx.fillStyle = '#140e0a';
   ctx.font = `700 20px ${FONT_UI}`;
   ctx.fillText(isWin ? 'PLAY AGAIN  (R)' : 'INSTANT RESTART  (R)', cx, btnY + 33);
+  ctx.restore();
 
   [
     ['end-l1', END_LEVEL1_BTN, 'STAGE 1  (1)'],
@@ -543,6 +606,15 @@ export function drawOutcomeScreen(ctx, state, isWin) {
   ].forEach(([id, b, label]) => {
     const ui = getButtonTransition(id, state, b);
     const by = b.y + lerp(lerp(0, -1, ui.hoverT), 1.5, ui.activeT);
+    const s = lerp(lerp(1, 1.02, ui.hoverT), 0.985, ui.activeT);
+    const bxCenter = b.x + b.w / 2;
+    const byCenter = by + b.h / 2;
+
+    ctx.save();
+    ctx.translate(bxCenter, byCenter);
+    ctx.scale(s, s);
+    ctx.translate(-bxCenter, -byCenter);
+
     ctx.fillStyle = lerpHex(lerpHex('#151922', '#212836', ui.hoverT), '#0f1219', ui.activeT);
     ctx.strokeStyle = lerpHex(PALETTE.secondaryBorder, '#8b9bb0', ui.hoverT);
     ctx.lineWidth = lerp(1.5, 2.0, ui.hoverT);
@@ -554,6 +626,7 @@ export function drawOutcomeScreen(ctx, state, isWin) {
     ctx.fillStyle = lerpHex('#a8b3c4', '#e2e8f0', ui.hoverT);
     ctx.font = `600 13px ${FONT_UI}`;
     ctx.fillText(label, b.x + b.w / 2, by + 23);
+    ctx.restore();
   });
 
   const activeKey = state.level === 2 ? 'level2' : 'level1';
