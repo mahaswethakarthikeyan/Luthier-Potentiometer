@@ -1,9 +1,9 @@
 :root {
-  --bg-workbench: #14100d;
-  --bg-mat: #1c1612;
-  --frame-border: #3a2c22;
-  --accent-brass: #d4a853;
-  --text-cream: #f2e8d5;
+  --bg-workbench: #0b0d13;
+  --bg-mat: #131824;
+  --frame-border: #5c6b80;
+  --accent-brass: #ffd26a;
+  --text-cream: #ffffff;
 }
 
 *,
@@ -37,7 +37,7 @@ body {
   padding: clamp(4px, 1.2vw, 16px);
   overflow: hidden;
   background:
-    radial-gradient(circle at 50% 45%, #261d17 0%, var(--bg-workbench) 78%);
+    radial-gradient(circle at 50% 42%, #1c2333 0%, var(--bg-workbench) 78%);
 }
 
 .canvas-frame {
