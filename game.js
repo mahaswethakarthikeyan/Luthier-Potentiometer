@@ -16,7 +16,7 @@ import {
 import { getMotorVoltages, WIPER_RAIL_GEOMETRY } from './src/benchScene.js';
 import { updateTwinMotorPhysics } from './src/physics.js';
 import { workshopAudio } from './src/audio.js';
-import { spawnFretSlideParticles, updateParticles } from './src/particles.js';
+import { spawnFretSlideParticles, spawnLevelCompleteParticles, updateParticles } from './src/particles.js';
 import { saveLevelRecord } from './src/storage.js';
 import { GAME_STATES, createInitialState, setGameState } from './src/state.js';
 
@@ -278,7 +278,10 @@ class LuthierPotentiometerGame {
         this.state.outcomeReason = 'Both workshop track runs completed within voltage spec.';
         setGameState(this.state, GAME_STATES.WIN);
       }
-      if (this.state.juiceEnabled) this.state.shakeTime = 0.16;
+      if (this.state.juiceEnabled) {
+        this.state.shakeTime = 0.16;
+        spawnLevelCompleteParticles(this.state, 640, 360);
+      }
     }
   }
 
