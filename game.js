@@ -91,6 +91,7 @@ class LuthierPotentiometerGame {
     this.state.screenTime += dt;
     this.state.shakeTime = Math.max(0, this.state.shakeTime - dt);
     this.state.timerFlash = Math.max(0, this.state.timerFlash - dt * 2.4);
+    this.state.wiperStartAnim = Math.max(0, (this.state.wiperStartAnim || 0) - dt * 3.2);
     this.state.uiPointer.x = this.input.pointer.x;
     this.state.uiPointer.y = this.input.pointer.y;
     this.state.uiPointer.down = this.input.pointer.down;
@@ -227,6 +228,11 @@ class LuthierPotentiometerGame {
     this.handleDialInput(dt);
 
     const potVel = dt > 0 ? Math.abs(this.state.potValue - prevPot) / dt : 0;
+    const wiperMoving = potVel > 0.08;
+    if (wiperMoving && !this._wiperWasMoving) {
+      this.state.wiperStartAnim = 1.0;
+    }
+    this._wiperWasMoving = wiperMoving;
     if (potVel > 1.35) {
       const { left, right } = WIPER_RAIL_GEOMETRY;
       const wiperX = left + (right - left) * this.state.potValue;
@@ -246,6 +252,7 @@ class LuthierPotentiometerGame {
       this._draggingRail = false;
       this.state.outcomeReason = `Level ${this.state.level}: critical hazard failure — stability lost.`;
       setGameState(this.state, GAME_STATES.LOSE);
+      if (this.state.juiceEnabled) this.state.shakeTime = 0.28;
       return;
     }
 
@@ -254,6 +261,7 @@ class LuthierPotentiometerGame {
       this._draggingRail = false;
       this.state.outcomeReason = `Level ${this.state.level} countdown timer expired.`;
       setGameState(this.state, GAME_STATES.LOSE);
+      if (this.state.juiceEnabled) this.state.shakeTime = 0.24;
       return;
     }
 
@@ -270,6 +278,7 @@ class LuthierPotentiometerGame {
         this.state.outcomeReason = 'Both workshop track runs completed within voltage spec.';
         setGameState(this.state, GAME_STATES.WIN);
       }
+      if (this.state.juiceEnabled) this.state.shakeTime = 0.16;
     }
   }
 

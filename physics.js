@@ -301,6 +301,9 @@ function evaluateGateCrossings(state, prevRaw, currRaw, dt) {
       if (state.juiceEnabled) {
         state.timerFlash = 1.0;
         spawnComboNoteParticles(state, state.rig.x, state.rig.y, state.combo);
+        if (state.combo >= 3) {
+          state.shakeTime = Math.max(state.shakeTime, 0.08);
+        }
       }
       state.gateFeedback = {
         text: `+${bonusSec.toFixed(1)}s  +${points}  (x${state.multiplier.toFixed(1)})`,
