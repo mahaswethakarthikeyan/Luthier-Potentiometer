@@ -43,10 +43,10 @@
       timeLeft = 65.0;
       obstacles.length = 0;
       obstacles.push(
-        { x: 240, y: track.y + 20, w: 64, h: 42, color: "#8b5a2b", label: "Bench", hitTimer: 0 },
-        { x: 460, y: track.y + track.h - 64, w: 64, h: 42, color: "#a0522d", label: "Crate", hitTimer: 0 },
-        { x: 680, y: track.y + 22, w: 64, h: 42, color: "#6b4423", label: "Stand", hitTimer: 0 },
-        { x: 895, y: track.y + track.h - 64, w: 64, h: 42, color: "#7c4724", label: "Amp", hitTimer: 0 }
+        { x: 240, y: track.y + 30, baseY: track.y + 55, range: 32, speed: 1.5, phase: 0, w: 62, h: 40, color: "#8b5a2b", label: "Bench", hitTimer: 0 },
+        { x: 455, y: track.y + 40, baseY: track.y + track.h * 0.5 - 34, range: 36, speed: 1.7, phase: 1.5, w: 16, h: 68, color: "#c026d3", label: "String", isString: true, hitTimer: 0 },
+        { x: 675, y: track.y + 30, baseY: track.y + track.h - 90, range: 32, speed: 1.5, phase: 3.1, w: 62, h: 40, color: "#a0522d", label: "Crate", hitTimer: 0 },
+        { x: 895, y: track.y + 40, baseY: track.y + track.h * 0.5 - 34, range: 36, speed: 1.7, phase: 4.5, w: 16, h: 68, color: "#e11d48", label: "String", isString: true, hitTimer: 0 }
       );
       checkpoints.length = 0;
       checkpoints.push(
@@ -1061,6 +1061,9 @@
     const pBottom = player.y + player.height / 2;
 
     for (const obs of obstacles) {
+      if (obs.range && obs.speed) {
+        obs.y = obs.baseY + Math.sin(time * obs.speed + obs.phase) * obs.range;
+      }
       if (obs.hitTimer > 0) {
         obs.hitTimer = Math.max(0, obs.hitTimer - dt);
       }
@@ -1233,18 +1236,38 @@
 
   function drawObstacles() {
     for (const obs of obstacles) {
-      ctx.fillStyle = obs.color;
-      roundRect(obs.x, obs.y, obs.w, obs.h, 8);
-      ctx.fill();
-      ctx.strokeStyle = obs.hitTimer > 0 ? "#ef4444" : "#3e2210";
-      ctx.lineWidth = obs.hitTimer > 0 ? 4 : 3;
-      roundRect(obs.x, obs.y, obs.w, obs.h, 8);
-      ctx.stroke();
+      if (obs.isString) {
+        // Dissonant string tension barrier with subtle vibration
+        const vib = Math.sin(time * 28) * 2;
+        ctx.fillStyle = "rgba(192, 38, 211, 0.25)";
+        roundRect(obs.x - 4, obs.y, obs.w + 8, obs.h, 6);
+        ctx.fill();
 
-      ctx.fillStyle = "#fde68a";
-      ctx.font = "bold 12px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(obs.label, obs.x + obs.w / 2, obs.y + obs.h / 2 + 4);
+        ctx.strokeStyle = obs.hitTimer > 0 ? "#ef4444" : obs.color;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(obs.x + obs.w / 2, obs.y);
+        ctx.quadraticCurveTo(obs.x + obs.w / 2 + vib, obs.y + obs.h / 2, obs.x + obs.w / 2, obs.y + obs.h);
+        ctx.stroke();
+
+        ctx.fillStyle = "#fdf4ff";
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("TENSION", obs.x + obs.w / 2, obs.y - 6);
+      } else {
+        ctx.fillStyle = obs.color;
+        roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+        ctx.fill();
+        ctx.strokeStyle = obs.hitTimer > 0 ? "#ef4444" : "#3e2210";
+        ctx.lineWidth = obs.hitTimer > 0 ? 4 : 3;
+        roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+        ctx.stroke();
+
+        ctx.fillStyle = "#fde68a";
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(obs.label, obs.x + obs.w / 2, obs.y + obs.h / 2 + 4);
+      }
     }
   }
 
