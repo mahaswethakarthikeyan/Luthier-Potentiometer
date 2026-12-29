@@ -35,7 +35,46 @@
 
   let feedbackBanner = { text: "", color: "#10b981", timer: 0 };
 
+  function applyLevelConfig(levelNum) {
+    if (levelNum === 2) {
+      currentLevel = { number: 2, name: "Advanced Soundboard" };
+      track.y = H * 0.56;
+      track.h = H * 0.30;
+      timeLeft = 55.0;
+      obstacles.length = 0;
+      obstacles.push(
+        { x: 250, y: track.y + 20, w: 66, h: 44, color: "#8b5a2b", label: "Bench", hitTimer: 0 },
+        { x: 470, y: track.y + track.h - 66, w: 66, h: 44, color: "#a0522d", label: "Crate", hitTimer: 0 },
+        { x: 690, y: track.y + 22, w: 66, h: 44, color: "#6b4423", label: "Stand", hitTimer: 0 },
+        { x: 900, y: track.y + track.h - 66, w: 66, h: 44, color: "#7c4724", label: "Amp", hitTimer: 0 }
+      );
+      checkpoints.length = 0;
+      checkpoints.push(
+        { x: 360, targetM1: 40, tolerance: 12, passed: false, matched: false },
+        { x: 600, targetM1: 65, tolerance: 12, passed: false, matched: false },
+        { x: 820, targetM1: 50, tolerance: 12, passed: false, matched: false }
+      );
+    } else {
+      currentLevel = { number: 1, name: "Beginner Workshop" };
+      track.y = H * 0.52;
+      track.h = H * 0.38;
+      timeLeft = 60.0;
+      obstacles.length = 0;
+      obstacles.push(
+        { x: 280, y: track.y + 30, w: 68, h: 46, color: "#8b5a2b", label: "Bench", hitTimer: 0 },
+        { x: 560, y: track.y + track.h - 76, w: 68, h: 46, color: "#a0522d", label: "Crate", hitTimer: 0 },
+        { x: 860, y: track.y + 34, w: 68, h: 46, color: "#6b4423", label: "Stand", hitTimer: 0 }
+      );
+      checkpoints.length = 0;
+      checkpoints.push(
+        { x: 420, targetM1: 50, tolerance: 15, passed: false, matched: false },
+        { x: 760, targetM1: 60, tolerance: 15, passed: false, matched: false }
+      );
+    }
+  }
+
   function resetRace() {
+    applyLevelConfig(currentLevel.number);
     player.x = track.startX;
     player.y = track.y + track.h * 0.5;
     player.vx = 0;
@@ -44,14 +83,9 @@
     particles.length = 0;
     score = 0;
     combo = 0;
-    timeLeft = 60.0;
     elapsedTime = 0;
     lastProgressX = track.startX;
     feedbackBanner.timer = 0;
-    checkpoints.forEach((cp) => {
-      cp.passed = false;
-      cp.matched = false;
-    });
     gameState = "playing";
   }
 
@@ -420,6 +454,38 @@
       ctx.arc(mx, my, m.r, 0, Math.PI * 2);
       ctx.fill();
     });
+
+    // Extra detailed workshop scenery for Level 2: Advanced Soundboard
+    if (currentLevel.number === 2) {
+      // Soundboard bracing blueprint pinned to wall
+      ctx.fillStyle = "#1e3a8a";
+      roundRect(745, 245, 110, 74, 4);
+      ctx.fill();
+      ctx.strokeStyle = "#93c5fd";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(800, 282, 20, 0, Math.PI * 2);
+      ctx.moveTo(765, 260);
+      ctx.lineTo(835, 304);
+      ctx.moveTo(765, 304);
+      ctx.lineTo(835, 260);
+      ctx.stroke();
+
+      // Warm workshop string lights along top
+      ctx.strokeStyle = "#451a03";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 18);
+      ctx.quadraticCurveTo(W * 0.5, 42, W, 18);
+      ctx.stroke();
+      for (let lx = 80; lx < W; lx += 140) {
+        const ly = 22 + Math.sin((lx / W) * Math.PI) * 14;
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(lx, ly, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   }
 
   function drawHangingGuitar(x, y, bodyColor, trimColor, scale) {
@@ -847,8 +913,8 @@
     let steer = 0;
 
     if (gameState === "playing") {
-      // Slow, comfortable automatic forward racing speed
-      const forwardBase = 75;
+      // Slow, comfortable automatic forward racing speed (slightly brisker in Level 2)
+      const forwardBase = currentLevel.number === 2 ? 92 : 75;
       const m1Scale = sliders[0].value / 100;
       const m2Scale = sliders[1].value / 100;
       const balanceBonus = 1 - Math.abs(m1Scale - m2Scale) * 0.25;
@@ -1211,7 +1277,7 @@
 
     if (isWin && currentLevel.number === 1) {
       drawButton("nextLevel", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 2", "#38bdf8", "#082f49", () => {
-        currentLevel = { number: 2, name: "Master Luthier Bench" };
+        currentLevel = { number: 2, name: "Advanced Soundboard" };
         resetRace();
       });
       drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
