@@ -187,8 +187,12 @@
     activeSlider = null;
   });
 
-  // Beginner Workshop: track is free from difficult obstacles
-  const obstacles = [];
+  // Three simple, well-spaced, stationary obstacles on the wide Beginner Workshop track
+  const obstacles = [
+    { x: 280, y: track.y + 30, w: 68, h: 46, color: "#8b5a2b", label: "Bench", hitTimer: 0 },
+    { x: 560, y: track.y + track.h - 76, w: 68, h: 46, color: "#a0522d", label: "Crate", hitTimer: 0 },
+    { x: 860, y: track.y + 34, w: 68, h: 46, color: "#6b4423", label: "Stand", hitTimer: 0 },
+  ];
 
   // Particles for motor exhaust / wood dust / musical sparkles
   const particles = [];
@@ -963,6 +967,9 @@
     const pBottom = player.y + player.height / 2;
 
     for (const obs of obstacles) {
+      if (obs.hitTimer > 0) {
+        obs.hitTimer = Math.max(0, obs.hitTimer - dt);
+      }
       const oLeft = obs.x;
       const oRight = obs.x + obs.w;
       const oTop = obs.y;
@@ -987,6 +994,22 @@
         } else {
           player.y += overlapBottom;
           player.vy = Math.max(0, player.vy);
+        }
+
+        if (obs.hitTimer <= 0) {
+          obs.hitTimer = 0.4;
+          feedbackBanner = { text: "Bump! Steer around", color: "#f59e0b", timer: 1.2 };
+          for (let i = 0; i < 6; i++) {
+            spawnParticle(
+              player.x,
+              player.y,
+              (Math.random() - 0.5) * 120,
+              (Math.random() - 0.5) * 120,
+              "#fcd34d",
+              3,
+              0.35
+            );
+          }
         }
       }
     }
@@ -1119,8 +1142,8 @@
       ctx.fillStyle = obs.color;
       roundRect(obs.x, obs.y, obs.w, obs.h, 8);
       ctx.fill();
-      ctx.strokeStyle = "#3e2210";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = obs.hitTimer > 0 ? "#ef4444" : "#3e2210";
+      ctx.lineWidth = obs.hitTimer > 0 ? 4 : 3;
       roundRect(obs.x, obs.y, obs.w, obs.h, 8);
       ctx.stroke();
 
