@@ -40,19 +40,20 @@
       currentLevel = { number: 2, name: "Advanced Soundboard" };
       track.y = H * 0.56;
       track.h = H * 0.30;
-      timeLeft = 55.0;
+      timeLeft = 65.0;
       obstacles.length = 0;
       obstacles.push(
-        { x: 250, y: track.y + 20, w: 66, h: 44, color: "#8b5a2b", label: "Bench", hitTimer: 0 },
-        { x: 470, y: track.y + track.h - 66, w: 66, h: 44, color: "#a0522d", label: "Crate", hitTimer: 0 },
-        { x: 690, y: track.y + 22, w: 66, h: 44, color: "#6b4423", label: "Stand", hitTimer: 0 },
-        { x: 900, y: track.y + track.h - 66, w: 66, h: 44, color: "#7c4724", label: "Amp", hitTimer: 0 }
+        { x: 240, y: track.y + 20, w: 64, h: 42, color: "#8b5a2b", label: "Bench", hitTimer: 0 },
+        { x: 460, y: track.y + track.h - 64, w: 64, h: 42, color: "#a0522d", label: "Crate", hitTimer: 0 },
+        { x: 680, y: track.y + 22, w: 64, h: 42, color: "#6b4423", label: "Stand", hitTimer: 0 },
+        { x: 895, y: track.y + track.h - 64, w: 64, h: 42, color: "#7c4724", label: "Amp", hitTimer: 0 }
       );
       checkpoints.length = 0;
       checkpoints.push(
-        { x: 360, targetM1: 40, tolerance: 12, passed: false, matched: false },
-        { x: 600, targetM1: 65, tolerance: 12, passed: false, matched: false },
-        { x: 820, targetM1: 50, tolerance: 12, passed: false, matched: false }
+        { x: 290, targetM1: 45, tolerance: 12, passed: false, matched: false },
+        { x: 490, targetM1: 60, tolerance: 12, passed: false, matched: false },
+        { x: 690, targetM1: 35, tolerance: 12, passed: false, matched: false },
+        { x: 890, targetM1: 55, tolerance: 12, passed: false, matched: false }
       );
     } else {
       currentLevel = { number: 1, name: "Beginner Workshop" };
@@ -914,7 +915,7 @@
 
     if (gameState === "playing") {
       // Slow, comfortable automatic forward racing speed (slightly brisker in Level 2)
-      const forwardBase = currentLevel.number === 2 ? 92 : 75;
+      const forwardBase = currentLevel.number === 2 ? 82 : 75;
       const m1Scale = sliders[0].value / 100;
       const m2Scale = sliders[1].value / 100;
       const balanceBonus = 1 - Math.abs(m1Scale - m2Scale) * 0.25;
@@ -959,18 +960,20 @@
           if (diff <= cp.tolerance) {
             cp.matched = true;
             combo += 1;
-            const pts = 100 + (combo - 1) * 50;
+            const isAccurate = diff <= 4;
+            const pts = 100 + (combo - 1) * 50 + (isAccurate ? 50 : 0);
             score += pts;
+            const accTag = isAccurate ? "Pinpoint! " : "";
             if (combo >= 2) {
               timeLeft += 3.0;
               feedbackBanner = {
-                text: `Awesome ${combo}x Combo! +${pts} & +3s`,
+                text: `${accTag}${combo}x Combo! +${pts} & +3s`,
                 color: "#10b981",
                 timer: 2.5,
               };
             } else {
               feedbackBanner = {
-                text: `Great Balance! +${pts}`,
+                text: `${accTag}Great Balance! +${pts}`,
                 color: "#10b981",
                 timer: 2.2,
               };
