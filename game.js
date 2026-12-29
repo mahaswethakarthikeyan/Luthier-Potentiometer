@@ -39,7 +39,24 @@
   let feedbackBanner = { text: "", color: "#10b981", timer: 0 };
 
   function applyLevelConfig(levelNum) {
-    if (levelNum === 3) {
+    if (levelNum === 4) {
+      currentLevel = { number: 4, name: "Neon Music Raceway" };
+      track.y = H * 0.54;
+      track.h = H * 0.34;
+      timeLeft = 60.0;
+      obstacles.length = 0;
+      obstacles.push(
+        { x: 270, y: track.y + 30, baseY: track.y + 50, range: 30, speed: 1.4, phase: 0, w: 18, h: 64, color: "#22d3ee", label: "LIGHT", isLightBarrier: true, hitTimer: 0 },
+        { x: 560, y: track.y + 30, baseY: track.y + track.h - 95, range: 30, speed: 1.5, phase: 2.0, w: 18, h: 64, color: "#f472b6", label: "LIGHT", isLightBarrier: true, hitTimer: 0 },
+        { x: 850, y: track.y + 30, baseY: track.y + 50, range: 30, speed: 1.4, phase: 4.0, w: 18, h: 64, color: "#a855f7", label: "LIGHT", isLightBarrier: true, hitTimer: 0 }
+      );
+      checkpoints.length = 0;
+      checkpoints.push(
+        { x: 370, baseX: 370, moveRange: 24, movePhase: 0, targetM1: 50, tolerance: 15, note: "♫", passed: false, matched: false },
+        { x: 640, baseX: 640, moveRange: 24, movePhase: 1.5, targetM1: 45, tolerance: 15, note: "♪", passed: false, matched: false },
+        { x: 920, baseX: 920, moveRange: 24, movePhase: 3.0, targetM1: 55, tolerance: 15, note: "♫", passed: false, matched: false }
+      );
+    } else if (levelNum === 3) {
       currentLevel = { number: 3, name: "Melody Challenge" };
       track.y = H * 0.54;
       track.h = H * 0.34;
@@ -76,6 +93,18 @@
         { x: 690, targetM1: 35, tolerance: 12, passed: false, matched: false },
         { x: 890, targetM1: 55, tolerance: 12, passed: false, matched: false }
       );
+    } else if (isWin && currentLevel.number === 3) {
+      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+        currentLevel = { number: 4, name: "Neon Music Raceway" };
+        resetRace();
+      });
+      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+        resetRace();
+      });
+      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+        currentLevel = { number: 1, name: "Beginner Workshop" };
+        gameState = "title";
+      });
     } else {
       currentLevel = { number: 1, name: "Beginner Workshop" };
       track.y = H * 0.52;
@@ -729,7 +758,19 @@
           mouse.down = false;
           activeSlider = null;
           gameState = "paused";
-        } else {
+        } else if (isWin && currentLevel.number === 3) {
+      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+        currentLevel = { number: 4, name: "Neon Music Raceway" };
+        resetRace();
+      });
+      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+        resetRace();
+      });
+      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+        currentLevel = { number: 1, name: "Beginner Workshop" };
+        gameState = "title";
+      });
+    } else {
           gameState = "playing";
         }
       });
@@ -1052,7 +1093,11 @@
         player.vy = 0;
       }
 
-      // Check voltage balance checkpoints
+      // Check voltage balance checkpoints (including gently moving checkpoints in Level 4)
+      for (const cp of checkpoints) {
+        if (cp.moveRange) {
+          cp.x = cp.baseX + Math.sin(time * 1.1 + cp.movePhase) * cp.moveRange;
+        }
       for (const cp of checkpoints) {
         if (!cp.passed && player.x >= cp.x) {
           cp.passed = true;
@@ -1088,14 +1133,38 @@
                 color: "#10b981",
                 timer: 2.5,
               };
-            } else {
+            } else if (isWin && currentLevel.number === 3) {
+      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+        currentLevel = { number: 4, name: "Neon Music Raceway" };
+        resetRace();
+      });
+      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+        resetRace();
+      });
+      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+        currentLevel = { number: 1, name: "Beginner Workshop" };
+        gameState = "title";
+      });
+    } else {
               feedbackBanner = {
                 text: `${accTag}Great Balance! +${pts}`,
                 color: "#10b981",
                 timer: 2.2,
               };
             }
-          } else {
+          } else if (isWin && currentLevel.number === 3) {
+      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+        currentLevel = { number: 4, name: "Neon Music Raceway" };
+        resetRace();
+      });
+      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+        resetRace();
+      });
+      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+        currentLevel = { number: 1, name: "Beginner Workshop" };
+        gameState = "title";
+      });
+    } else {
             cp.matched = false;
             combo = 0;
             score += 25;
@@ -1209,7 +1278,19 @@
         } else if (minOverlap === overlapTop) {
           player.y -= overlapTop;
           player.vy = Math.min(0, player.vy);
-        } else {
+        } else if (isWin && currentLevel.number === 3) {
+      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+        currentLevel = { number: 4, name: "Neon Music Raceway" };
+        resetRace();
+      });
+      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+        resetRace();
+      });
+      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+        currentLevel = { number: 1, name: "Beginner Workshop" };
+        gameState = "title";
+      });
+    } else {
           player.y += overlapBottom;
           player.vy = Math.max(0, player.vy);
         }
@@ -1270,18 +1351,33 @@
   }
 
   function drawRacingTrack() {
-    // Track surface (Level 3 uses a rich mahogany musical-staff track)
-    ctx.fillStyle = currentLevel.number === 3 ? "#4c1d24" : "#5c3820";
+    // Track surface
+    ctx.fillStyle = currentLevel.number === 4 ? "#0f172a" : (currentLevel.number === 3 ? "#4c1d24" : "#5c3820");
     roundRect(40, track.y, W - 80, track.h, 16);
     ctx.fill();
 
     // Track borders (top & bottom curbs)
-    ctx.strokeStyle = currentLevel.number === 3 ? "#fde047" : "#f59e0b";
+    ctx.strokeStyle = currentLevel.number === 4 ? "#22d3ee" : (currentLevel.number === 3 ? "#fde047" : "#f59e0b");
     ctx.lineWidth = 4;
     roundRect(40, track.y, W - 80, track.h, 16);
     ctx.stroke();
 
-    if (currentLevel.number === 3) {
+    if (currentLevel.number === 4) {
+      // Glowing neon musical light bars along the track
+      for (let lx = 70; lx < W - 70; lx += 54) {
+        const pulse = 0.35 + 0.35 * Math.sin(time * 4 + lx * 0.03);
+        ctx.fillStyle = `rgba(244, 114, 182, ${pulse})`;
+        ctx.fillRect(lx, track.y + 8, 26, 5);
+        ctx.fillStyle = `rgba(34, 211, 238, ${pulse})`;
+        ctx.fillRect(lx, track.y + track.h - 13, 26, 5);
+      }
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(60, track.y + track.h / 2);
+      ctx.lineTo(W - 60, track.y + track.h / 2);
+      ctx.stroke();
+    } else if (currentLevel.number === 3) {
       // Musical staff lines across Level 3 track
       ctx.strokeStyle = "rgba(253, 224, 71, 0.28)";
       ctx.lineWidth = 1.5;
@@ -1292,6 +1388,18 @@
         ctx.lineTo(W - 60, sy);
         ctx.stroke();
       }
+    } else if (isWin && currentLevel.number === 3) {
+      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+        currentLevel = { number: 4, name: "Neon Music Raceway" };
+        resetRace();
+      });
+      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+        resetRace();
+      });
+      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+        currentLevel = { number: 1, name: "Beginner Workshop" };
+        gameState = "title";
+      });
     } else {
       // Dashed center lane line
       ctx.save();
@@ -1372,7 +1480,16 @@
 
   function drawObstacles() {
     for (const obs of obstacles) {
-      if (obs.isString) {
+      if (obs.isLightBarrier) {
+        // Simple moving neon light barrier
+        ctx.fillStyle = obs.hitTimer > 0 ? "#ef4444" : obs.color;
+        roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+        ctx.fill();
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 2;
+        roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+        ctx.stroke();
+      } else if (obs.isString) {
         // Dissonant string tension barrier with subtle vibration
         const vib = Math.sin(time * 28) * 2;
         ctx.fillStyle = "rgba(192, 38, 211, 0.25)";
@@ -1390,7 +1507,19 @@
         ctx.font = "bold 10px sans-serif";
         ctx.textAlign = "center";
         ctx.fillText("TENSION", obs.x + obs.w / 2, obs.y - 6);
-      } else {
+      } else if (isWin && currentLevel.number === 3) {
+      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+        currentLevel = { number: 4, name: "Neon Music Raceway" };
+        resetRace();
+      });
+      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+        resetRace();
+      });
+      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+        currentLevel = { number: 1, name: "Beginner Workshop" };
+        gameState = "title";
+      });
+    } else {
         ctx.fillStyle = obs.color;
         roundRect(obs.x, obs.y, obs.w, obs.h, 8);
         ctx.fill();
@@ -1489,6 +1618,18 @@
     if (isWin && currentLevel.number === 2) {
       ctx.fillText(`Completed Combos: ${cleanPasses}  |  Best Streak: ${bestCombo}x`, W / 2, cardY + 160);
       ctx.fillText(`Time: ${elapsedTime.toFixed(1)}s  |  Remaining: ${Math.max(0, timeLeft).toFixed(1)}s`, W / 2, cardY + 188);
+    } else if (isWin && currentLevel.number === 3) {
+      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+        currentLevel = { number: 4, name: "Neon Music Raceway" };
+        resetRace();
+      });
+      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+        resetRace();
+      });
+      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+        currentLevel = { number: 1, name: "Beginner Workshop" };
+        gameState = "title";
+      });
     } else {
       ctx.fillText(`Time: ${elapsedTime.toFixed(1)}s  |  Remaining: ${Math.max(0, timeLeft).toFixed(1)}s`, W / 2, cardY + 138);
     }
@@ -1514,6 +1655,18 @@
         resetRace();
       });
       drawButton("mainMenu", W / 2 + 10, cardY + 246, 165, 38, "Main Menu", "#94a3b8", "#0f172a", () => {
+        currentLevel = { number: 1, name: "Beginner Workshop" };
+        gameState = "title";
+      });
+    } else if (isWin && currentLevel.number === 3) {
+      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+        currentLevel = { number: 4, name: "Neon Music Raceway" };
+        resetRace();
+      });
+      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+        resetRace();
+      });
+      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
         currentLevel = { number: 1, name: "Beginner Workshop" };
         gameState = "title";
       });
