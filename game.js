@@ -39,7 +39,25 @@
   let feedbackBanner = { text: "", color: "#10b981", timer: 0 };
 
   function applyLevelConfig(levelNum) {
-    if (levelNum === 2) {
+    if (levelNum === 3) {
+      currentLevel = { number: 3, name: "Melody Challenge" };
+      track.y = H * 0.54;
+      track.h = H * 0.34;
+      timeLeft = 60.0;
+      obstacles.length = 0;
+      obstacles.push(
+        { x: 260, y: track.y + 24, w: 64, h: 42, color: "#8b5a2b", label: "Bench", hitTimer: 0 },
+        { x: 560, y: track.y + track.h - 68, w: 64, h: 42, color: "#a0522d", label: "Crate", hitTimer: 0 },
+        { x: 850, y: track.y + 26, w: 64, h: 42, color: "#6b4423", label: "Stand", hitTimer: 0 }
+      );
+      checkpoints.length = 0;
+      checkpoints.push(
+        { x: 310, targetM1: 50, tolerance: 12, note: "♪ C4", passed: false, matched: false },
+        { x: 500, targetM1: 40, tolerance: 12, note: "♫ D4", passed: false, matched: false },
+        { x: 700, targetM1: 60, tolerance: 12, note: "♪ E4", passed: false, matched: false },
+        { x: 900, targetM1: 50, tolerance: 12, note: "♫ G4", passed: false, matched: false }
+      );
+    } else if (levelNum === 2) {
       currentLevel = { number: 2, name: "Advanced Soundboard" };
       track.y = H * 0.56;
       track.h = H * 0.30;
@@ -995,8 +1013,8 @@
     let steer = 0;
 
     if (gameState === "playing") {
-      // Slow, comfortable automatic forward racing speed (slightly faster in Level 2)
-      const forwardBase = currentLevel.number === 2 ? 94 : 75;
+      // Slow, comfortable automatic forward racing speed
+      const forwardBase = currentLevel.number === 2 ? 94 : (currentLevel.number === 3 ? 88 : 75);
       const m1Scale = sliders[0].value / 100;
       const m2Scale = sliders[1].value / 100;
       const balanceBonus = 1 - Math.abs(m1Scale - m2Scale) * 0.25;
@@ -1252,27 +1270,40 @@
   }
 
   function drawRacingTrack() {
-    // Track surface
-    ctx.fillStyle = "#5c3820";
+    // Track surface (Level 3 uses a rich mahogany musical-staff track)
+    ctx.fillStyle = currentLevel.number === 3 ? "#4c1d24" : "#5c3820";
     roundRect(40, track.y, W - 80, track.h, 16);
     ctx.fill();
 
     // Track borders (top & bottom curbs)
-    ctx.strokeStyle = "#f59e0b";
+    ctx.strokeStyle = currentLevel.number === 3 ? "#fde047" : "#f59e0b";
     ctx.lineWidth = 4;
     roundRect(40, track.y, W - 80, track.h, 16);
     ctx.stroke();
 
-    // Dashed center lane line
-    ctx.save();
-    ctx.strokeStyle = "rgba(254, 243, 199, 0.45)";
-    ctx.lineWidth = 3;
-    ctx.setLineDash([22, 18]);
-    ctx.beginPath();
-    ctx.moveTo(60, track.y + track.h / 2);
-    ctx.lineTo(W - 60, track.y + track.h / 2);
-    ctx.stroke();
-    ctx.restore();
+    if (currentLevel.number === 3) {
+      // Musical staff lines across Level 3 track
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.28)";
+      ctx.lineWidth = 1.5;
+      for (let s = 1; s <= 5; s++) {
+        const sy = track.y + (track.h * s) / 6;
+        ctx.beginPath();
+        ctx.moveTo(60, sy);
+        ctx.lineTo(W - 60, sy);
+        ctx.stroke();
+      }
+    } else {
+      // Dashed center lane line
+      ctx.save();
+      ctx.strokeStyle = "rgba(254, 243, 199, 0.45)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([22, 18]);
+      ctx.beginPath();
+      ctx.moveTo(60, track.y + track.h / 2);
+      ctx.lineTo(W - 60, track.y + track.h / 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Start line
     ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
@@ -1303,9 +1334,10 @@
       ctx.fillStyle = cp.passed && cp.matched ? "#6ee7b7" : "#fef3c7";
       ctx.font = "bold 12px sans-serif";
       ctx.textAlign = "center";
+      const prefix = cp.note ? `${cp.note} ` : "";
       const label = cp.passed
-        ? (cp.matched ? "Balanced! ✓" : "Passed")
-        : `M1: ${cp.targetM1}% ±${cp.tolerance}%`;
+        ? (cp.matched ? `${prefix}Balanced! ✓` : `${prefix}Passed`)
+        : `${prefix}M1: ${cp.targetM1}% ±${cp.tolerance}%`;
       ctx.fillText(label, cp.x, track.y - 17);
     }
 
@@ -1470,6 +1502,18 @@
         resetRace();
       });
       drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+        currentLevel = { number: 1, name: "Beginner Workshop" };
+        gameState = "title";
+      });
+    } else if (isWin && currentLevel.number === 2) {
+      drawButton("nextLevel3", W / 2 - 115, cardY + 196, 230, 42, "Continue to Level 3", "#38bdf8", "#082f49", () => {
+        currentLevel = { number: 3, name: "Melody Challenge" };
+        resetRace();
+      });
+      drawButton("playAgain", W / 2 - 175, cardY + 246, 165, 38, "Play Again", "#10b981", "#06281e", () => {
+        resetRace();
+      });
+      drawButton("mainMenu", W / 2 + 10, cardY + 246, 165, 38, "Main Menu", "#94a3b8", "#0f172a", () => {
         currentLevel = { number: 1, name: "Beginner Workshop" };
         gameState = "title";
       });
