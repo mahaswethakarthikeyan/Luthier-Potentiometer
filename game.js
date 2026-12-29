@@ -17,6 +17,7 @@
   let timeLeft = 60.0;
   let elapsedTime = 0;
   let lastProgressX = 0;
+  let gameOverReason = "";
 
   let currentLevel = {
     number: 1,
@@ -91,6 +92,10 @@
     elapsedTime = 0;
     lastProgressX = track.startX;
     feedbackBanner.timer = 0;
+    gameOverReason = "";
+    mouse.down = false;
+    activeSlider = null;
+    player.hitFlash = 0;
     gameState = "playing";
   }
 
@@ -1023,6 +1028,7 @@
 
       if (timeLeft <= 0) {
         timeLeft = 0;
+        gameOverReason = "Time ran out before reaching the Finish Line!";
         gameState = "gameover";
         player.vx = 0;
         player.vy = 0;
@@ -1436,11 +1442,15 @@
       ctx.fillStyle = "#fde047";
       ctx.font = "bold 18px sans-serif";
       ctx.fillText("CONGRATULATIONS! You mastered the workshop!", W / 2, cardY + 90);
+    } else if (!isWin) {
+      ctx.fillStyle = "#fca5a5";
+      ctx.font = "15px sans-serif";
+      ctx.fillText(gameOverReason || "Time ran out before reaching the Finish Line!", W / 2, cardY + 86);
     }
 
     ctx.fillStyle = isWin ? "#6ee7b7" : "#fca5a5";
     ctx.font = "bold 20px sans-serif";
-    ctx.fillText(`Final Score: ${Math.floor(score)}`, W / 2, cardY + (isWin && currentLevel.number === 2 ? 128 : 106));
+    ctx.fillText(`Final Score: ${Math.floor(score)}`, W / 2, cardY + (isWin && currentLevel.number === 2 ? 128 : 114));
 
     ctx.fillStyle = "#e2e8f0";
     ctx.font = "16px sans-serif";
@@ -1465,7 +1475,8 @@
       });
     } else {
       const btnY = isWin && currentLevel.number === 2 ? cardY + 220 : cardY + 180;
-      drawButton("playAgain", W / 2 - 185, btnY, 170, 48, "Play Again", "#10b981", "#06281e", () => {
+      const retryLabel = isWin ? "Play Again" : "Retry Level";
+      drawButton("playAgain", W / 2 - 185, btnY, 170, 48, retryLabel, "#10b981", "#06281e", () => {
         resetRace();
       });
       drawButton("mainMenu", W / 2 + 15, btnY, 170, 48, "Main Menu", "#94a3b8", "#0f172a", () => {
