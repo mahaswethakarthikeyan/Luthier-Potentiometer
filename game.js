@@ -7,16 +7,33 @@
   const W = canvas.width;
   const H = canvas.height;
 
-  // Game state: "title" | "playing"
+  // Game state: "title" | "playing" | "finished"
   let gameState = "title";
   let time = 0;
+
+  const track = {
+    y: H * 0.60,
+    h: H * 0.30,
+    startX: 110,
+    finishX: W - 115,
+  };
+
+  function resetRace() {
+    player.x = track.startX;
+    player.y = track.y + track.h * 0.5;
+    player.vx = 0;
+    player.vy = 0;
+    player.angle = 0;
+    particles.length = 0;
+    gameState = "playing";
+  }
 
   // Input tracking
   const keys = Object.create(null);
   window.addEventListener("keydown", (e) => {
     keys[e.code] = true;
-    if (gameState === "title" && (e.code === "Space" || e.code === "Enter")) {
-      gameState = "playing";
+    if ((gameState === "title" || gameState === "finished") && (e.code === "Space" || e.code === "Enter")) {
+      resetRace();
     }
   });
   window.addEventListener("keyup", (e) => {
@@ -24,8 +41,8 @@
   });
 
   canvas.addEventListener("click", () => {
-    if (gameState === "title") {
-      gameState = "playing";
+    if (gameState === "title" || gameState === "finished") {
+      resetRace();
     }
   });
 
@@ -124,11 +141,10 @@
     activeSlider = null;
   });
 
-  // Basic workshop obstacles for collision detection
+  // Basic workshop obstacles on the track
   const obstacles = [
-    { x: 130, y: H * 0.72, w: 120, h: 64, color: "#8b5a2b", label: "Bench" },
-    { x: W - 260, y: H * 0.70, w: 110, h: 72, color: "#a0522d", label: "Crate" },
-    { x: W * 0.5 - 45, y: H * 0.44, w: 90, h: 46, color: "#6b4423", label: "Shelf" },
+    { x: 410, y: track.y + 24, w: 72, h: 48, color: "#8b5a2b", label: "Bench" },
+    { x: 740, y: track.y + track.h - 74, w: 72, h: 48, color: "#a0522d", label: "Crate" },
   ];
 
   // Particles for motor exhaust / wood dust / musical sparkles
@@ -140,8 +156,8 @@
 
   // Player vehicle with two motors
   const player = {
-    x: W * 0.5,
-    y: H * 0.68,
+    x: track.startX,
+    y: track.y + track.h * 0.5,
     vx: 0,
     vy: 0,
     angle: 0,
@@ -457,8 +473,9 @@
   }
 
   function drawPlayerVehicle() {
+    const bob = gameState === "playing" ? Math.sin(time * 6) * 2.5 : 0;
     ctx.save();
-    ctx.translate(player.x, player.y);
+    ctx.translate(player.x, player.y + bob);
     ctx.rotate(player.angle);
 
     // Shadow on floor
@@ -655,10 +672,17 @@
     let steer = 0;
 
     if (gameState === "playing") {
+      // Slow, comfortable automatic forward racing speed
+      const forwardBase = 75;
+      const m1Scale = sliders[0].value / 100;
+      const m2Scale = sliders[1].value / 100;
+      const balanceBonus = 1 - Math.abs(m1Scale - m2Scale) * 0.25;
+      player.vx += forwardBase * balanceBonus * dt * 3.5;
+
       if (keys["ArrowUp"] || keys["KeyW"]) throttle += 1;
-      if (keys["ArrowDown"] || keys["KeyS"]) throttle -= 0.7;
-      if (keys["ArrowLeft"] || keys["KeyA"]) steer -= 1;
-      if (keys["ArrowRight"] || keys["KeyD"]) steer += 1;
+      if (keys["ArrowDown"] || keys["KeyS"]) throttle -= 1;
+      if (keys["ArrowLeft"] || keys["KeyA"]) steer -= 0.5;
+      if (keys["ArrowRight"] || keys["KeyD"]) steer += 0.6;
 
       // Simple mouse controls: hold mouse button to steer smoothly toward cursor
       if (mouse.down) {
@@ -666,9 +690,16 @@
         const dy = mouse.y - player.y;
         const dist = Math.hypot(dx, dy);
         if (dist > 14) {
-          steer += Math.max(-1, Math.min(1, dx / 90));
+          steer += Math.max(-0.6, Math.min(0.6, dx / 120));
           throttle += Math.max(-1, Math.min(1, -dy / 90));
         }
+      }
+
+      // Check finish line
+      if (player.x + player.width / 2 >= track.finishX) {
+        gameState = "finished";
+        player.vx = 0;
+        player.vy = 0;
       }
     }
 
@@ -689,9 +720,9 @@
     player.motorLeft.spin += (2 + Math.abs(player.motorLeft.power) * 16) * dt;
     player.motorRight.spin += (2 + Math.abs(player.motorRight.power) * 16) * dt;
 
-    // Move vehicle
-    const thrustX = steer * 420;
-    const thrustY = -throttle * 420;
+    // Move vehicle at a slow, comfortable racing speed
+    const thrustX = steer * 220;
+    const thrustY = -throttle * 240;
 
     player.vx += thrustX * dt;
     player.vy += thrustY * dt;
@@ -797,6 +828,62 @@
     }
   }
 
+  function drawRacingTrack() {
+    // Track surface
+    ctx.fillStyle = "#5c3820";
+    roundRect(40, track.y, W - 80, track.h, 16);
+    ctx.fill();
+
+    // Track borders (top & bottom curbs)
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 4;
+    roundRect(40, track.y, W - 80, track.h, 16);
+    ctx.stroke();
+
+    // Dashed center lane line
+    ctx.save();
+    ctx.strokeStyle = "rgba(254, 243, 199, 0.45)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([22, 18]);
+    ctx.beginPath();
+    ctx.moveTo(60, track.y + track.h / 2);
+    ctx.lineTo(W - 60, track.y + track.h / 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Start line
+    ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+    ctx.fillRect(track.startX + 40, track.y + 6, 6, track.h - 12);
+
+    // Visible checkered Finish Line
+    const sq = 14;
+    const cols = 2;
+    const rows = Math.floor((track.h - 8) / sq);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? "#f8fafc" : "#1e293b";
+        ctx.fillRect(track.finishX + c * sq, track.y + 4 + r * sq, sq, sq);
+      }
+    }
+
+    // Animated Finish Flagpole
+    const wave = Math.sin(time * 5) * 3;
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(track.finishX + 10, track.y - 44, 4, 48);
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath();
+    ctx.moveTo(track.finishX + 14, track.y - 44);
+    ctx.lineTo(track.finishX + 52, track.y - 35 + wave);
+    ctx.lineTo(track.finishX + 14, track.y - 24);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#fef3c7";
+    ctx.font = "bold 12px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("FINISH", track.finishX + 14, track.y - 50);
+  }
+
   function drawObstacles() {
     for (const obs of obstacles) {
       ctx.fillStyle = obs.color;
@@ -814,9 +901,50 @@
     }
   }
 
+  function drawFinishOverlay() {
+    ctx.fillStyle = "rgba(18, 10, 6, 0.55)";
+    ctx.fillRect(0, 0, W, H);
+
+    const cardW = 480;
+    const cardH = 210;
+    const cardX = (W - cardW) / 2;
+    const cardY = (H - cardH) / 2 - 20;
+
+    ctx.fillStyle = "rgba(38, 22, 14, 0.94)";
+    roundRect(cardX, cardY, cardW, cardH, 18);
+    ctx.fill();
+    ctx.strokeStyle = "#10b981";
+    ctx.lineWidth = 3;
+    roundRect(cardX, cardY, cardW, cardH, 18);
+    ctx.stroke();
+
+    ctx.fillStyle = "#fef3c7";
+    ctx.font = "bold 36px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Finish Line Reached!", W / 2, cardY + 72);
+
+    ctx.fillStyle = "#6ee7b7";
+    ctx.font = "16px sans-serif";
+    ctx.fillText("You completed the workshop race!", W / 2, cardY + 110);
+
+    const btnW = 220;
+    const btnH = 46;
+    const btnX = W / 2 - btnW / 2;
+    const btnY = cardY + 136;
+
+    ctx.fillStyle = "#10b981";
+    roundRect(btnX, btnY, btnW, btnH, 10);
+    ctx.fill();
+
+    ctx.fillStyle = "#06281e";
+    ctx.font = "bold 17px sans-serif";
+    ctx.fillText("Click or Space to Race Again", W / 2, btnY + 29);
+  }
+
   function render() {
     ctx.clearRect(0, 0, W, H);
     drawWorkshopBackground();
+    drawRacingTrack();
     drawObstacles();
 
     // Draw particles
@@ -834,6 +962,8 @@
 
     if (gameState === "title") {
       drawTitleOverlay();
+    } else if (gameState === "finished") {
+      drawFinishOverlay();
     }
   }
 
