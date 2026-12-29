@@ -696,8 +696,8 @@
     ctx.fillText("Luthier Potentiometer", 34, 42);
 
     ctx.fillStyle = "#fcd34d";
-    ctx.font = "12px sans-serif";
-    ctx.fillText(`Level ${currentLevel.number}: ${currentLevel.name}`, 34, 60);
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText(`LEVEL ${currentLevel.number}: ${currentLevel.name}`, 34, 60);
 
     // Pause & Instant Restart buttons during gameplay
     if (gameState === "playing" || gameState === "paused") {
@@ -714,33 +714,51 @@
         resetRace();
       });
     }
-    // Top-center Score, Combo & Countdown Timer
-    const hudW = 340;
+    // Top-center Score, Combo, Countdown Timer & Track Progress
+    const hudW = 360;
     const hudX = W / 2 - hudW / 2;
-    ctx.fillStyle = "rgba(24, 15, 10, 0.84)";
-    roundRect(hudX, 16, hudW, 56, 12);
+    ctx.fillStyle = "rgba(24, 15, 10, 0.88)";
+    roundRect(hudX, 16, hudW, 74, 12);
     ctx.fill();
     ctx.strokeStyle = "#f59e0b";
     ctx.lineWidth = 2;
-    roundRect(hudX, 16, hudW, 56, 12);
+    roundRect(hudX, 16, hudW, 74, 12);
     ctx.stroke();
 
     ctx.fillStyle = "#94a3b8";
     ctx.font = "bold 11px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("SCORE", hudX + 60, 34);
-    ctx.fillText("COMBO", hudX + 170, 34);
-    ctx.fillText("TIME LEFT", hudX + 280, 34);
+    ctx.fillText("SCORE", hudX + 62, 33);
+    ctx.fillText("COMBO", hudX + 180, 33);
+    ctx.fillText("TIME LEFT", hudX + 298, 33);
 
     ctx.fillStyle = "#38bdf8";
     ctx.font = "bold 22px sans-serif";
-    ctx.fillText(`${Math.floor(score)}`, hudX + 60, 58);
+    ctx.fillText(`${Math.floor(score)}`, hudX + 62, 56);
 
     ctx.fillStyle = combo > 0 ? "#f59e0b" : "#64748b";
-    ctx.fillText(`${combo}x`, hudX + 170, 58);
+    ctx.fillText(`${combo}x`, hudX + 180, 56);
 
     ctx.fillStyle = timeLeft <= 10 ? "#ef4444" : "#34d399";
-    ctx.fillText(`${Math.max(0, timeLeft).toFixed(1)}s`, hudX + 280, 58);
+    ctx.fillText(`${Math.max(0, timeLeft).toFixed(1)}s`, hudX + 298, 56);
+
+    // Track Progress bar inside top-center HUD
+    const totalDist = Math.max(1, track.finishX - track.startX);
+    const prog = Math.max(0, Math.min(1, (player.x - track.startX) / totalDist));
+    const pBarX = hudX + 18;
+    const pBarY = 68;
+    const pBarW = hudW - 96;
+    ctx.fillStyle = "#1e293b";
+    roundRect(pBarX, pBarY, pBarW, 8, 4);
+    ctx.fill();
+    ctx.fillStyle = "#10b981";
+    roundRect(pBarX, pBarY, pBarW * prog, 8, 4);
+    ctx.fill();
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "bold 11px sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(`${Math.round(prog * 100)}%`, hudX + hudW - 18, 76);
 
     // Top-right Potentiometer Sliders & Voltage Display + Balance Indicator
     ctx.fillStyle = "rgba(24, 15, 10, 0.84)";
@@ -916,15 +934,15 @@
   }
 
   function drawHowToPlayOverlay() {
-    ctx.fillStyle = "rgba(18, 10, 6, 0.70)";
+    ctx.fillStyle = "rgba(18, 10, 6, 0.74)";
     ctx.fillRect(0, 0, W, H);
 
-    const cardW = 600;
-    const cardH = 340;
+    const cardW = 680;
+    const cardH = 420;
     const cardX = (W - cardW) / 2;
     const cardY = (H - cardH) / 2 - 10;
 
-    ctx.fillStyle = "rgba(38, 22, 14, 0.96)";
+    ctx.fillStyle = "rgba(38, 22, 14, 0.97)";
     roundRect(cardX, cardY, cardW, cardH, 18);
     ctx.fill();
     ctx.strokeStyle = "#38bdf8";
@@ -935,25 +953,27 @@
     ctx.fillStyle = "#fef3c7";
     ctx.font = "bold 32px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("How to Play", W / 2, cardY + 56);
+    ctx.fillText("How to Play", W / 2, cardY + 50);
 
     const lines = [
-      "1. Use W/A/S/D, Arrow Keys, or hold Mouse to steer around obstacles.",
-      "2. Drag the two Potentiometer Sliders to balance Motor 1 & Motor 2.",
-      "3. Combined voltage is always 100% — keep it Balanced for top speed!",
-      "4. Reach the checkered Finish Line before the 45s timer runs out.",
+      "• Objective: Pilot your dual-motor craft to the checkered Finish Line before time runs out.",
+      "• Keyboard & Mouse: Steer with W/A/S/D or Arrow Keys, or hold Mouse to steer. (P: Pause, R: Restart)",
+      "• Potentiometer Sliders: Drag Motor 1 (L) or Motor 2 (R) with the mouse. Total is always 100%.",
+      "• Balancing Motors: Match each checkpoint's M1% ± tolerance; keep balanced for top speed.",
+      "• Obstacles, Combos & Scoring: Dodge benches, crates & tension strings. Consecutive clean",
+      "  checkpoint passes build your Combo for +50 bonus points per streak and extra timer seconds!",
     ];
     ctx.fillStyle = "#e2e8f0";
-    ctx.font = "16px sans-serif";
+    ctx.font = "15px sans-serif";
     ctx.textAlign = "left";
     lines.forEach((line, idx) => {
-      ctx.fillText(line, cardX + 38, cardY + 112 + idx * 36);
+      ctx.fillText(line, cardX + 34, cardY + 104 + idx * 36);
     });
 
-    drawButton("back", W / 2 - 185, cardY + 266, 170, 48, "Back", "#94a3b8", "#0f172a", () => {
+    drawButton("back", W / 2 - 190, cardY + 346, 175, 48, "Main Menu", "#94a3b8", "#0f172a", () => {
       gameState = "title";
     });
-    drawButton("startFromHowto", W / 2 + 15, cardY + 266, 170, 48, "Start Game", "#f59e0b", "#1c1008", () => {
+    drawButton("startFromHowto", W / 2 + 15, cardY + 346, 175, 48, "Start Game", "#f59e0b", "#1c1008", () => {
       resetRace();
     });
   }
