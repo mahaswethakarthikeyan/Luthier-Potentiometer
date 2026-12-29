@@ -12,6 +12,8 @@
   let time = 0;
   let score = 0;
   let combo = 0;
+  let bestCombo = 0;
+  let cleanPasses = 0;
   let timeLeft = 60.0;
   let elapsedTime = 0;
   let lastProgressX = 0;
@@ -84,6 +86,8 @@
     particles.length = 0;
     score = 0;
     combo = 0;
+    bestCombo = 0;
+    cleanPasses = 0;
     elapsedTime = 0;
     lastProgressX = track.startX;
     feedbackBanner.timer = 0;
@@ -960,6 +964,8 @@
           if (diff <= cp.tolerance) {
             cp.matched = true;
             combo += 1;
+            cleanPasses += 1;
+            if (combo > bestCombo) bestCombo = combo;
             const isAccurate = diff <= 4;
             const pts = 100 + (combo - 1) * 50 + (isAccurate ? 50 : 0);
             score += pts;
@@ -1276,8 +1282,8 @@
     ctx.fillStyle = "rgba(18, 10, 6, 0.65)";
     ctx.fillRect(0, 0, W, H);
 
-    const cardW = 540;
-    const cardH = 270;
+    const cardW = 560;
+    const cardH = isWin && currentLevel.number === 2 ? 300 : 270;
     const cardX = (W - cardW) / 2;
     const cardY = (H - cardH) / 2 - 15;
 
@@ -1292,15 +1298,29 @@
     ctx.fillStyle = "#fef3c7";
     ctx.font = "bold 34px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(isWin ? `Level ${currentLevel.number} Completed!` : "Time's Up!", W / 2, cardY + 62);
+    const titleText = isWin
+      ? (currentLevel.number === 2 ? "Level 2 COMPLETED!" : `Level ${currentLevel.number} Completed!`)
+      : "Time's Up!";
+    ctx.fillText(titleText, W / 2, cardY + 56);
+
+    if (isWin && currentLevel.number === 2) {
+      ctx.fillStyle = "#fde047";
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText("CONGRATULATIONS! You mastered the workshop!", W / 2, cardY + 90);
+    }
 
     ctx.fillStyle = isWin ? "#6ee7b7" : "#fca5a5";
     ctx.font = "bold 20px sans-serif";
-    ctx.fillText(`Final Score: ${Math.floor(score)}`, W / 2, cardY + 106);
+    ctx.fillText(`Final Score: ${Math.floor(score)}`, W / 2, cardY + (isWin && currentLevel.number === 2 ? 128 : 106));
 
     ctx.fillStyle = "#e2e8f0";
     ctx.font = "16px sans-serif";
-    ctx.fillText(`Time: ${elapsedTime.toFixed(1)}s  |  Remaining: ${Math.max(0, timeLeft).toFixed(1)}s`, W / 2, cardY + 138);
+    if (isWin && currentLevel.number === 2) {
+      ctx.fillText(`Completed Combos: ${cleanPasses}  |  Best Streak: ${bestCombo}x`, W / 2, cardY + 160);
+      ctx.fillText(`Time: ${elapsedTime.toFixed(1)}s  |  Remaining: ${Math.max(0, timeLeft).toFixed(1)}s`, W / 2, cardY + 188);
+    } else {
+      ctx.fillText(`Time: ${elapsedTime.toFixed(1)}s  |  Remaining: ${Math.max(0, timeLeft).toFixed(1)}s`, W / 2, cardY + 138);
+    }
 
     if (isWin && currentLevel.number === 1) {
       drawButton("nextLevel", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 2", "#38bdf8", "#082f49", () => {
@@ -1315,10 +1335,11 @@
         gameState = "title";
       });
     } else {
-      drawButton("playAgain", W / 2 - 185, cardY + 180, 170, 48, "Play Again", "#10b981", "#06281e", () => {
+      const btnY = isWin && currentLevel.number === 2 ? cardY + 220 : cardY + 180;
+      drawButton("playAgain", W / 2 - 185, btnY, 170, 48, "Play Again", "#10b981", "#06281e", () => {
         resetRace();
       });
-      drawButton("mainMenu", W / 2 + 15, cardY + 180, 170, 48, "Main Menu", "#94a3b8", "#0f172a", () => {
+      drawButton("mainMenu", W / 2 + 15, btnY, 170, 48, "Main Menu", "#94a3b8", "#0f172a", () => {
         currentLevel = { number: 1, name: "Beginner Workshop" };
         gameState = "title";
       });
