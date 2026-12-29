@@ -14,6 +14,8 @@
   let combo = 0;
   let bestCombo = 0;
   let cleanPasses = 0;
+  let lap = 1;
+  let totalLaps = 1;
   let timeLeft = 60.0;
   let elapsedTime = 0;
   let lastProgressX = 0;
@@ -39,10 +41,28 @@
   let feedbackBanner = { text: "", color: "#10b981", timer: 0 };
 
   function applyLevelConfig(levelNum) {
-    if (levelNum === 4) {
+    if (levelNum === 5) {
+      currentLevel = { number: 5, name: "Drumbeat Speedway" };
+      track.y = H * 0.54;
+      track.h = H * 0.34;
+      totalLaps = 2;
+      timeLeft = 75.0;
+      obstacles.length = 0;
+      obstacles.push(
+        { x: 280, y: track.y + 30, baseY: track.y + 55, range: 28, speed: 1.0, phase: 0, w: 48, h: 48, color: "#dc2626", label: "DRUM", isDrum: true, hitTimer: 0 },
+        { x: 570, y: track.y + 30, baseY: track.y + track.h - 100, range: 28, speed: 1.0, phase: 2.1, w: 48, h: 48, color: "#d97706", label: "DRUM", isDrum: true, hitTimer: 0 },
+        { x: 860, y: track.y + 30, baseY: track.y + 55, range: 28, speed: 1.0, phase: 4.2, w: 48, h: 48, color: "#dc2626", label: "DRUM", isDrum: true, hitTimer: 0 }
+      );
+      checkpoints.length = 0;
+      checkpoints.push(
+        { x: 420, targetM1: 50, tolerance: 14, note: "🥁", passed: false, matched: false },
+        { x: 740, targetM1: 60, tolerance: 14, note: "🥁", passed: false, matched: false }
+      );
+    } else if (levelNum === 4) {
       currentLevel = { number: 4, name: "Neon Music Raceway" };
       track.y = H * 0.54;
       track.h = H * 0.34;
+      totalLaps = 1;
       timeLeft = 60.0;
       obstacles.length = 0;
       obstacles.push(
@@ -60,6 +80,7 @@
       currentLevel = { number: 3, name: "Melody Challenge" };
       track.y = H * 0.54;
       track.h = H * 0.34;
+      totalLaps = 1;
       timeLeft = 60.0;
       obstacles.length = 0;
       obstacles.push(
@@ -78,6 +99,7 @@
       currentLevel = { number: 2, name: "Advanced Soundboard" };
       track.y = H * 0.56;
       track.h = H * 0.30;
+      totalLaps = 1;
       timeLeft = 52.0;
       obstacles.length = 0;
       obstacles.push(
@@ -109,6 +131,7 @@
       currentLevel = { number: 1, name: "Beginner Workshop" };
       track.y = H * 0.52;
       track.h = H * 0.38;
+      totalLaps = 1;
       timeLeft = 60.0;
       obstacles.length = 0;
       obstacles.push(
@@ -136,6 +159,7 @@
     combo = 0;
     bestCombo = 0;
     cleanPasses = 0;
+    lap = 1;
     elapsedTime = 0;
     lastProgressX = track.startX;
     feedbackBanner.timer = 0;
@@ -749,7 +773,8 @@
 
     ctx.fillStyle = "#fcd34d";
     ctx.font = "bold 12px sans-serif";
-    ctx.fillText(`LEVEL ${currentLevel.number}: ${currentLevel.name}`, 34, 60);
+    const lapTag = totalLaps > 1 ? `  (Lap ${lap}/${totalLaps})` : "";
+    ctx.fillText(`LEVEL ${currentLevel.number}: ${currentLevel.name}${lapTag}`, 34, 60);
 
     // Pause & Instant Restart buttons during gameplay
     if (gameState === "playing" || gameState === "paused") {
@@ -759,18 +784,18 @@
           activeSlider = null;
           gameState = "paused";
         } else if (isWin && currentLevel.number === 3) {
-      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
-        currentLevel = { number: 4, name: "Neon Music Raceway" };
-        resetRace();
-      });
-      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
-        resetRace();
-      });
-      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
-        currentLevel = { number: 1, name: "Beginner Workshop" };
-        gameState = "title";
-      });
-    } else {
+          drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+            currentLevel = { number: 4, name: "Neon Music Raceway" };
+            resetRace();
+          });
+          drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+            resetRace();
+          });
+          drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+            currentLevel = { number: 1, name: "Beginner Workshop" };
+            gameState = "title";
+          });
+        } else {
           gameState = "playing";
         }
       });
@@ -1098,632 +1123,699 @@
         if (cp.moveRange) {
           cp.x = cp.baseX + Math.sin(time * 1.1 + cp.movePhase) * cp.moveRange;
         }
-      for (const cp of checkpoints) {
-        if (!cp.passed && player.x >= cp.x) {
-          cp.passed = true;
-          const diff = Math.abs(sliders[0].value - cp.targetM1);
-          if (diff <= cp.tolerance) {
-            cp.matched = true;
-            combo += 1;
-            cleanPasses += 1;
-            if (combo > bestCombo) bestCombo = combo;
-            const isAccurate = diff <= 4;
-            const pts = 100 + (combo - 1) * 50 + (isAccurate ? 50 : 0);
-            score += pts;
-            // Celebratory green/gold sparkle burst for correct voltage
-            for (let i = 0; i < 14; i++) {
-              const ang = (Math.PI * 2 * i) / 14;
-              const spd = 60 + Math.random() * 70;
+        for (const cp of checkpoints) {
+          if (!cp.passed && player.x >= cp.x) {
+            cp.passed = true;
+            const diff = Math.abs(sliders[0].value - cp.targetM1);
+            if (diff <= cp.tolerance) {
+              cp.matched = true;
+              combo += 1;
+              cleanPasses += 1;
+              if (combo > bestCombo) bestCombo = combo;
+              const isAccurate = diff <= 4;
+              const pts = 100 + (combo - 1) * 50 + (isAccurate ? 50 : 0);
+              score += pts;
+              // Celebratory green/gold sparkle burst for correct voltage
+              for (let i = 0; i < 14; i++) {
+                const ang = (Math.PI * 2 * i) / 14;
+                const spd = 60 + Math.random() * 70;
+                spawnParticle(
+                  player.x,
+                  player.y,
+                  Math.cos(ang) * spd,
+                  Math.sin(ang) * spd,
+                  i % 2 === 0 ? "#10b981" : "#fde047",
+                  3.5,
+                  0.55
+                );
+              }
+              const accTag = isAccurate ? "Pinpoint! " : "";
+              if (combo >= 2) {
+                const timeBonus = currentLevel.number === 2 ? 1.5 : 3.0;
+                timeLeft += timeBonus;
+                feedbackBanner = {
+                  text: `${accTag}${combo}x Combo! +${pts} & +${timeBonus}s`,
+                  color: "#10b981",
+                  timer: 2.5,
+                };
+              } else if (isWin && currentLevel.number === 3) {
+                drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+                  currentLevel = { number: 4, name: "Neon Music Raceway" };
+                  resetRace();
+                });
+                drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+                  resetRace();
+                });
+                drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+                  currentLevel = { number: 1, name: "Beginner Workshop" };
+                  gameState = "title";
+                });
+              } else {
+                feedbackBanner = {
+                  text: `${accTag}Great Balance! +${pts}`,
+                  color: "#10b981",
+                  timer: 2.2,
+                };
+              }
+            } else if (isWin && currentLevel.number === 3) {
+              drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+                currentLevel = { number: 4, name: "Neon Music Raceway" };
+                resetRace();
+              });
+              drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+                resetRace();
+              });
+              drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+                currentLevel = { number: 1, name: "Beginner Workshop" };
+                gameState = "title";
+              });
+            } else {
+              cp.matched = false;
+              combo = 0;
+              score += 25;
+              feedbackBanner = { text: "Close! Keep Going +25", color: "#fcd34d", timer: 2.0 };
+            }
+          }
+        }
+
+        if (feedbackBanner.timer > 0) {
+          feedbackBanner.timer = Math.max(0, feedbackBanner.timer - dt);
+        }
+
+        // Check finish line (supports multi-lap in Level 5)
+        if (player.x + player.width / 2 >= track.finishX) {
+          if (lap < totalLaps) {
+            lap += 1;
+            player.x = track.startX;
+            lastProgressX = track.startX;
+            checkpoints.forEach((cp) => {
+              cp.passed = false;
+              cp.matched = false;
+            });
+            feedbackBanner = { text: `Lap ${lap}/${totalLaps}! Keep Going!`, color: "#38bdf8", timer: 2.2 };
+          } else {
+            score += Math.round(timeLeft * 15);
+            gameState = "finished";
+            player.vx = 0;
+            player.vy = 0;
+          }
+        }
+      }
+
+      steer = Math.max(-1, Math.min(1, steer));
+      throttle = Math.max(-1, Math.min(1, throttle));
+
+      // Differential drive for two motors weighted by potentiometer voltages
+      const leftScale = sliders[0].value / 100;
+      const rightScale = sliders[1].value / 100;
+      player.motorLeft.targetPower = Math.max(-1, Math.min(1, (throttle + steer * 0.65) * (0.4 + leftScale * 1.2)));
+      player.motorRight.targetPower = Math.max(-1, Math.min(1, (throttle - steer * 0.65) * (0.4 + rightScale * 1.2)));
+
+      // Smooth motor response
+      player.motorLeft.power += (player.motorLeft.targetPower - player.motorLeft.power) * Math.min(1, dt * 8);
+      player.motorRight.power += (player.motorRight.targetPower - player.motorRight.power) * Math.min(1, dt * 8);
+
+      // Spin rotors
+      player.motorLeft.spin += (2 + Math.abs(player.motorLeft.power) * 16) * dt;
+      player.motorRight.spin += (2 + Math.abs(player.motorRight.power) * 16) * dt;
+
+      // Move vehicle at a slow, comfortable racing speed
+      const thrustX = steer * 220;
+      const thrustY = -throttle * 240;
+
+      player.vx += thrustX * dt;
+      player.vy += thrustY * dt;
+
+      // Friction
+      const damping = Math.pow(0.08, dt);
+      player.vx *= damping;
+      player.vy *= damping;
+
+      player.x += player.vx * dt;
+      player.y += player.vy * dt;
+
+      if (player.hitFlash > 0) {
+        player.hitFlash = Math.max(0, player.hitFlash - dt);
+      }
+
+      // Gentle tilt based on horizontal velocity
+      const targetAngle = Math.max(-0.18, Math.min(0.18, player.vx * 0.0006));
+      player.angle += (targetAngle - player.angle) * Math.min(1, dt * 10);
+
+      // Keep vehicle inside the game screen
+      const halfW = player.width / 2 + 8;
+      const halfH = player.height / 2 + 8;
+      if (player.x < halfW) {
+        player.x = halfW;
+        player.vx = 0;
+      } else if (player.x > W - halfW) {
+        player.x = W - halfW;
+        player.vx = 0;
+      }
+      if (player.y < halfH) {
+        player.y = halfH;
+        player.vy = 0;
+      } else if (player.y > H - halfH) {
+        player.y = H - halfH;
+        player.vy = 0;
+      }
+
+      // Basic AABB collision detection with workshop obstacles
+      const pLeft = player.x - player.width / 2;
+      const pRight = player.x + player.width / 2;
+      const pTop = player.y - player.height / 2;
+      const pBottom = player.y + player.height / 2;
+
+      for (const obs of obstacles) {
+        if (obs.range && obs.speed) {
+          obs.y = obs.baseY + Math.sin(time * obs.speed + obs.phase) * obs.range;
+        }
+        if (obs.hitTimer > 0) {
+          obs.hitTimer = Math.max(0, obs.hitTimer - dt);
+        }
+        const oLeft = obs.x;
+        const oRight = obs.x + obs.w;
+        const oTop = obs.y;
+        const oBottom = obs.y + obs.h;
+
+        if (pRight > oLeft && pLeft < oRight && pBottom > oTop && pTop < oBottom) {
+          const overlapLeft = pRight - oLeft;
+          const overlapRight = oRight - pLeft;
+          const overlapTop = pBottom - oTop;
+          const overlapBottom = oBottom - pTop;
+          const minOverlap = Math.min(overlapLeft, overlapRight, overlapTop, overlapBottom);
+
+          if (minOverlap === overlapLeft) {
+            player.x -= overlapLeft;
+            player.vx = Math.min(0, player.vx);
+          } else if (minOverlap === overlapRight) {
+            player.x += overlapRight;
+            player.vx = Math.max(0, player.vx);
+          } else if (minOverlap === overlapTop) {
+            player.y -= overlapTop;
+            player.vy = Math.min(0, player.vy);
+          } else if (isWin && currentLevel.number === 3) {
+            drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+              currentLevel = { number: 4, name: "Neon Music Raceway" };
+              resetRace();
+            });
+            drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+              resetRace();
+            });
+            drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+              currentLevel = { number: 1, name: "Beginner Workshop" };
+              gameState = "title";
+            });
+          } else {
+            player.y += overlapBottom;
+            player.vy = Math.max(0, player.vy);
+          }
+
+          if (obs.hitTimer <= 0) {
+            obs.hitTimer = 0.4;
+            player.hitFlash = 0.25;
+            feedbackBanner = { text: "Bump! Steer around", color: "#f59e0b", timer: 1.2 };
+            for (let i = 0; i < 6; i++) {
               spawnParticle(
                 player.x,
                 player.y,
-                Math.cos(ang) * spd,
-                Math.sin(ang) * spd,
-                i % 2 === 0 ? "#10b981" : "#fde047",
-                3.5,
-                0.55
+                (Math.random() - 0.5) * 120,
+                (Math.random() - 0.5) * 120,
+                "#fcd34d",
+                3,
+                0.35
               );
             }
-            const accTag = isAccurate ? "Pinpoint! " : "";
-            if (combo >= 2) {
-              const timeBonus = currentLevel.number === 2 ? 1.5 : 3.0;
-              timeLeft += timeBonus;
-              feedbackBanner = {
-                text: `${accTag}${combo}x Combo! +${pts} & +${timeBonus}s`,
-                color: "#10b981",
-                timer: 2.5,
-              };
-            } else if (isWin && currentLevel.number === 3) {
-      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
-        currentLevel = { number: 4, name: "Neon Music Raceway" };
-        resetRace();
-      });
-      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
-        resetRace();
-      });
-      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
-        currentLevel = { number: 1, name: "Beginner Workshop" };
-        gameState = "title";
-      });
-    } else {
-              feedbackBanner = {
-                text: `${accTag}Great Balance! +${pts}`,
-                color: "#10b981",
-                timer: 2.2,
-              };
-            }
-          } else if (isWin && currentLevel.number === 3) {
-      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
-        currentLevel = { number: 4, name: "Neon Music Raceway" };
-        resetRace();
-      });
-      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
-        resetRace();
-      });
-      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
-        currentLevel = { number: 1, name: "Beginner Workshop" };
-        gameState = "title";
-      });
-    } else {
-            cp.matched = false;
-            combo = 0;
-            score += 25;
-            feedbackBanner = { text: "Close! Keep Going +25", color: "#fcd34d", timer: 2.0 };
           }
         }
       }
 
-      if (feedbackBanner.timer > 0) {
-        feedbackBanner.timer = Math.max(0, feedbackBanner.timer - dt);
+      // Spawn motor particles when motors are active
+      if (Math.abs(player.motorLeft.power) > 0.15 && Math.random() < 0.6) {
+        spawnParticle(
+          player.x - 46,
+          player.y + 24,
+          (Math.random() - 0.5) * 30,
+          35 + Math.random() * 40,
+          "#38bdf8",
+          2 + Math.random() * 2.5,
+          0.45
+        );
+      }
+      if (Math.abs(player.motorRight.power) > 0.15 && Math.random() < 0.6) {
+        spawnParticle(
+          player.x + 46,
+          player.y + 24,
+          (Math.random() - 0.5) * 30,
+          35 + Math.random() * 40,
+          "#f59e0b",
+          2 + Math.random() * 2.5,
+          0.45
+        );
       }
 
-      // Check finish line
-      if (player.x + player.width / 2 >= track.finishX) {
-        score += Math.round(timeLeft * 15);
-        gameState = "finished";
-        player.vx = 0;
-        player.vy = 0;
+      if (gameState === "finished" && currentLevel.number === 5 && Math.random() < 0.35) {
+        // Special victory fireworks animation for completing Level 5
+        const colors = ["#fde047", "#38bdf8", "#10b981", "#f472b6", "#fb923c"];
+        spawnParticle(
+          W * 0.2 + Math.random() * W * 0.6,
+          H * 0.2 + Math.random() * H * 0.3,
+          (Math.random() - 0.5) * 160,
+          (Math.random() - 0.5) * 160,
+          colors[Math.floor(Math.random() * colors.length)],
+          3 + Math.random() * 3,
+          0.9
+        );
       }
-    }
 
-    steer = Math.max(-1, Math.min(1, steer));
-    throttle = Math.max(-1, Math.min(1, throttle));
-
-    // Differential drive for two motors weighted by potentiometer voltages
-    const m1Scale = sliders[0].value / 100;
-    const m2Scale = sliders[1].value / 100;
-    player.motorLeft.targetPower = Math.max(-1, Math.min(1, (throttle + steer * 0.65) * (0.4 + m1Scale * 1.2)));
-    player.motorRight.targetPower = Math.max(-1, Math.min(1, (throttle - steer * 0.65) * (0.4 + m2Scale * 1.2)));
-
-    // Smooth motor response
-    player.motorLeft.power += (player.motorLeft.targetPower - player.motorLeft.power) * Math.min(1, dt * 8);
-    player.motorRight.power += (player.motorRight.targetPower - player.motorRight.power) * Math.min(1, dt * 8);
-
-    // Spin rotors
-    player.motorLeft.spin += (2 + Math.abs(player.motorLeft.power) * 16) * dt;
-    player.motorRight.spin += (2 + Math.abs(player.motorRight.power) * 16) * dt;
-
-    // Move vehicle at a slow, comfortable racing speed
-    const thrustX = steer * 220;
-    const thrustY = -throttle * 240;
-
-    player.vx += thrustX * dt;
-    player.vy += thrustY * dt;
-
-    // Friction
-    const damping = Math.pow(0.08, dt);
-    player.vx *= damping;
-    player.vy *= damping;
-
-    player.x += player.vx * dt;
-    player.y += player.vy * dt;
-
-    if (player.hitFlash > 0) {
-      player.hitFlash = Math.max(0, player.hitFlash - dt);
-    }
-
-    // Gentle tilt based on horizontal velocity
-    const targetAngle = Math.max(-0.18, Math.min(0.18, player.vx * 0.0006));
-    player.angle += (targetAngle - player.angle) * Math.min(1, dt * 10);
-
-    // Keep vehicle inside the game screen
-    const halfW = player.width / 2 + 8;
-    const halfH = player.height / 2 + 8;
-    if (player.x < halfW) {
-      player.x = halfW;
-      player.vx = 0;
-    } else if (player.x > W - halfW) {
-      player.x = W - halfW;
-      player.vx = 0;
-    }
-    if (player.y < halfH) {
-      player.y = halfH;
-      player.vy = 0;
-    } else if (player.y > H - halfH) {
-      player.y = H - halfH;
-      player.vy = 0;
-    }
-
-    // Basic AABB collision detection with workshop obstacles
-    const pLeft = player.x - player.width / 2;
-    const pRight = player.x + player.width / 2;
-    const pTop = player.y - player.height / 2;
-    const pBottom = player.y + player.height / 2;
-
-    for (const obs of obstacles) {
-      if (obs.range && obs.speed) {
-        obs.y = obs.baseY + Math.sin(time * obs.speed + obs.phase) * obs.range;
-      }
-      if (obs.hitTimer > 0) {
-        obs.hitTimer = Math.max(0, obs.hitTimer - dt);
-      }
-      const oLeft = obs.x;
-      const oRight = obs.x + obs.w;
-      const oTop = obs.y;
-      const oBottom = obs.y + obs.h;
-
-      if (pRight > oLeft && pLeft < oRight && pBottom > oTop && pTop < oBottom) {
-        const overlapLeft = pRight - oLeft;
-        const overlapRight = oRight - pLeft;
-        const overlapTop = pBottom - oTop;
-        const overlapBottom = oBottom - pTop;
-        const minOverlap = Math.min(overlapLeft, overlapRight, overlapTop, overlapBottom);
-
-        if (minOverlap === overlapLeft) {
-          player.x -= overlapLeft;
-          player.vx = Math.min(0, player.vx);
-        } else if (minOverlap === overlapRight) {
-          player.x += overlapRight;
-          player.vx = Math.max(0, player.vx);
-        } else if (minOverlap === overlapTop) {
-          player.y -= overlapTop;
-          player.vy = Math.min(0, player.vy);
-        } else if (isWin && currentLevel.number === 3) {
-      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
-        currentLevel = { number: 4, name: "Neon Music Raceway" };
-        resetRace();
-      });
-      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
-        resetRace();
-      });
-      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
-        currentLevel = { number: 1, name: "Beginner Workshop" };
-        gameState = "title";
-      });
-    } else {
-          player.y += overlapBottom;
-          player.vy = Math.max(0, player.vy);
-        }
-
-        if (obs.hitTimer <= 0) {
-          obs.hitTimer = 0.4;
-          player.hitFlash = 0.25;
-          feedbackBanner = { text: "Bump! Steer around", color: "#f59e0b", timer: 1.2 };
-          for (let i = 0; i < 6; i++) {
-            spawnParticle(
-              player.x,
-              player.y,
-              (Math.random() - 0.5) * 120,
-              (Math.random() - 0.5) * 120,
-              "#fcd34d",
-              3,
-              0.35
-            );
-          }
+      // Update particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
         }
       }
     }
 
-    // Spawn motor particles when motors are active
-    if (Math.abs(player.motorLeft.power) > 0.15 && Math.random() < 0.6) {
-      spawnParticle(
-        player.x - 46,
-        player.y + 24,
-        (Math.random() - 0.5) * 30,
-        35 + Math.random() * 40,
-        "#38bdf8",
-        2 + Math.random() * 2.5,
-        0.45
-      );
-    }
-    if (Math.abs(player.motorRight.power) > 0.15 && Math.random() < 0.6) {
-      spawnParticle(
-        player.x + 46,
-        player.y + 24,
-        (Math.random() - 0.5) * 30,
-        35 + Math.random() * 40,
-        "#f59e0b",
-        2 + Math.random() * 2.5,
-        0.45
-      );
-    }
-
-    // Update particles
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.life -= dt;
-      if (p.life <= 0) {
-        particles.splice(i, 1);
-      }
-    }
-  }
-
-  function drawRacingTrack() {
-    // Track surface
-    ctx.fillStyle = currentLevel.number === 4 ? "#0f172a" : (currentLevel.number === 3 ? "#4c1d24" : "#5c3820");
-    roundRect(40, track.y, W - 80, track.h, 16);
-    ctx.fill();
-
-    // Track borders (top & bottom curbs)
-    ctx.strokeStyle = currentLevel.number === 4 ? "#22d3ee" : (currentLevel.number === 3 ? "#fde047" : "#f59e0b");
-    ctx.lineWidth = 4;
-    roundRect(40, track.y, W - 80, track.h, 16);
-    ctx.stroke();
-
-    if (currentLevel.number === 4) {
-      // Glowing neon musical light bars along the track
-      for (let lx = 70; lx < W - 70; lx += 54) {
-        const pulse = 0.35 + 0.35 * Math.sin(time * 4 + lx * 0.03);
-        ctx.fillStyle = `rgba(244, 114, 182, ${pulse})`;
-        ctx.fillRect(lx, track.y + 8, 26, 5);
-        ctx.fillStyle = `rgba(34, 211, 238, ${pulse})`;
-        ctx.fillRect(lx, track.y + track.h - 13, 26, 5);
-      }
-      ctx.strokeStyle = "rgba(34, 211, 238, 0.35)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(60, track.y + track.h / 2);
-      ctx.lineTo(W - 60, track.y + track.h / 2);
-      ctx.stroke();
-    } else if (currentLevel.number === 3) {
-      // Musical staff lines across Level 3 track
-      ctx.strokeStyle = "rgba(253, 224, 71, 0.28)";
-      ctx.lineWidth = 1.5;
-      for (let s = 1; s <= 5; s++) {
-        const sy = track.y + (track.h * s) / 6;
-        ctx.beginPath();
-        ctx.moveTo(60, sy);
-        ctx.lineTo(W - 60, sy);
-        ctx.stroke();
-      }
-    } else if (isWin && currentLevel.number === 3) {
-      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
-        currentLevel = { number: 4, name: "Neon Music Raceway" };
-        resetRace();
-      });
-      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
-        resetRace();
-      });
-      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
-        currentLevel = { number: 1, name: "Beginner Workshop" };
-        gameState = "title";
-      });
-    } else {
-      // Dashed center lane line
-      ctx.save();
-      ctx.strokeStyle = "rgba(254, 243, 199, 0.45)";
-      ctx.lineWidth = 3;
-      ctx.setLineDash([22, 18]);
-      ctx.beginPath();
-      ctx.moveTo(60, track.y + track.h / 2);
-      ctx.lineTo(W - 60, track.y + track.h / 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Start line
-    ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
-    ctx.fillRect(track.startX + 40, track.y + 6, 6, track.h - 12);
-
-    // Voltage Balance Checkpoints
-    for (const cp of checkpoints) {
-      const gateColor = cp.passed ? (cp.matched ? "#10b981" : "#f59e0b") : "#38bdf8";
-      ctx.save();
-      ctx.strokeStyle = gateColor;
-      ctx.lineWidth = 4;
-      ctx.setLineDash([8, 6]);
-      ctx.beginPath();
-      ctx.moveTo(cp.x, track.y + 6);
-      ctx.lineTo(cp.x, track.y + track.h - 6);
-      ctx.stroke();
-      ctx.restore();
-
-      // Checkpoint badge above track
-      ctx.fillStyle = "rgba(24, 15, 10, 0.85)";
-      roundRect(cp.x - 68, track.y - 34, 136, 26, 6);
+    function drawRacingTrack() {
+      // Track surface
+      ctx.fillStyle = currentLevel.number === 5 ? "#3b1d14" : (currentLevel.number === 4 ? "#0f172a" : (currentLevel.number === 3 ? "#4c1d24" : "#5c3820"));
+      roundRect(40, track.y, W - 80, track.h, 16);
       ctx.fill();
-      ctx.strokeStyle = gateColor;
-      ctx.lineWidth = 2;
-      roundRect(cp.x - 68, track.y - 34, 136, 26, 6);
+
+      // Track borders (top & bottom curbs)
+      ctx.strokeStyle = currentLevel.number === 5 ? "#fb923c" : (currentLevel.number === 4 ? "#22d3ee" : (currentLevel.number === 3 ? "#fde047" : "#f59e0b"));
+      ctx.lineWidth = 4;
+      roundRect(40, track.y, W - 80, track.h, 16);
       ctx.stroke();
 
-      ctx.fillStyle = cp.passed && cp.matched ? "#6ee7b7" : "#fef3c7";
-      ctx.font = "bold 12px sans-serif";
-      ctx.textAlign = "center";
-      const prefix = cp.note ? `${cp.note} ` : "";
-      const label = cp.passed
-        ? (cp.matched ? `${prefix}Balanced! ✓` : `${prefix}Passed`)
-        : `${prefix}M1: ${cp.targetM1}% ±${cp.tolerance}%`;
-      ctx.fillText(label, cp.x, track.y - 17);
-    }
-
-    // Visible checkered Finish Line
-    const sq = 14;
-    const cols = 2;
-    const rows = Math.floor((track.h - 8) / sq);
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        ctx.fillStyle = (r + c) % 2 === 0 ? "#f8fafc" : "#1e293b";
-        ctx.fillRect(track.finishX + c * sq, track.y + 4 + r * sq, sq, sq);
-      }
-    }
-
-    // Animated Finish Flagpole
-    const wave = Math.sin(time * 5) * 3;
-    ctx.fillStyle = "#e2e8f0";
-    ctx.fillRect(track.finishX + 10, track.y - 44, 4, 48);
-    ctx.fillStyle = "#ef4444";
-    ctx.beginPath();
-    ctx.moveTo(track.finishX + 14, track.y - 44);
-    ctx.lineTo(track.finishX + 52, track.y - 35 + wave);
-    ctx.lineTo(track.finishX + 14, track.y - 24);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "#fef3c7";
-    ctx.font = "bold 12px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("FINISH", track.finishX + 14, track.y - 50);
-  }
-
-  function drawObstacles() {
-    for (const obs of obstacles) {
-      if (obs.isLightBarrier) {
-        // Simple moving neon light barrier
-        ctx.fillStyle = obs.hitTimer > 0 ? "#ef4444" : obs.color;
-        roundRect(obs.x, obs.y, obs.w, obs.h, 8);
-        ctx.fill();
-        ctx.strokeStyle = "#f8fafc";
+      if (currentLevel.number === 5) {
+        // Rhythmic drumbeat markers & trackside drum decorations
+        ctx.strokeStyle = "rgba(251, 146, 60, 0.35)";
+        ctx.lineWidth = 3;
+        for (let bx = 120; bx < W - 120; bx += 80) {
+          ctx.beginPath();
+          ctx.moveTo(bx, track.y + 12);
+          ctx.lineTo(bx, track.y + track.h - 12);
+          ctx.stroke();
+        }
+      } else if (currentLevel.number === 4) {
+        // Glowing neon musical light bars along the track
+        for (let lx = 70; lx < W - 70; lx += 54) {
+          const pulse = 0.35 + 0.35 * Math.sin(time * 4 + lx * 0.03);
+          ctx.fillStyle = `rgba(244, 114, 182, ${pulse})`;
+          ctx.fillRect(lx, track.y + 8, 26, 5);
+          ctx.fillStyle = `rgba(34, 211, 238, ${pulse})`;
+          ctx.fillRect(lx, track.y + track.h - 13, 26, 5);
+        }
+        ctx.strokeStyle = "rgba(34, 211, 238, 0.35)";
         ctx.lineWidth = 2;
-        roundRect(obs.x, obs.y, obs.w, obs.h, 8);
-        ctx.stroke();
-      } else if (obs.isString) {
-        // Dissonant string tension barrier with subtle vibration
-        const vib = Math.sin(time * 28) * 2;
-        ctx.fillStyle = "rgba(192, 38, 211, 0.25)";
-        roundRect(obs.x - 4, obs.y, obs.w + 8, obs.h, 6);
-        ctx.fill();
-
-        ctx.strokeStyle = obs.hitTimer > 0 ? "#ef4444" : obs.color;
-        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.moveTo(obs.x + obs.w / 2, obs.y);
-        ctx.quadraticCurveTo(obs.x + obs.w / 2 + vib, obs.y + obs.h / 2, obs.x + obs.w / 2, obs.y + obs.h);
+        ctx.moveTo(60, track.y + track.h / 2);
+        ctx.lineTo(W - 60, track.y + track.h / 2);
         ctx.stroke();
-
-        ctx.fillStyle = "#fdf4ff";
-        ctx.font = "bold 10px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("TENSION", obs.x + obs.w / 2, obs.y - 6);
+      } else if (currentLevel.number === 3) {
+        // Musical staff lines across Level 3 track
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.28)";
+        ctx.lineWidth = 1.5;
+        for (let s = 1; s <= 5; s++) {
+          const sy = track.y + (track.h * s) / 6;
+          ctx.beginPath();
+          ctx.moveTo(60, sy);
+          ctx.lineTo(W - 60, sy);
+          ctx.stroke();
+        }
       } else if (isWin && currentLevel.number === 3) {
-      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
-        currentLevel = { number: 4, name: "Neon Music Raceway" };
-        resetRace();
-      });
-      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
-        resetRace();
-      });
-      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
-        currentLevel = { number: 1, name: "Beginner Workshop" };
-        gameState = "title";
-      });
-    } else {
-        ctx.fillStyle = obs.color;
-        roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+        drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+          currentLevel = { number: 4, name: "Neon Music Raceway" };
+          resetRace();
+        });
+        drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+          resetRace();
+        });
+        drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+          currentLevel = { number: 1, name: "Beginner Workshop" };
+          gameState = "title";
+        });
+      } else {
+        // Dashed center lane line
+        ctx.save();
+        ctx.strokeStyle = "rgba(254, 243, 199, 0.45)";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([22, 18]);
+        ctx.beginPath();
+        ctx.moveTo(60, track.y + track.h / 2);
+        ctx.lineTo(W - 60, track.y + track.h / 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Start line
+      ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+      ctx.fillRect(track.startX + 40, track.y + 6, 6, track.h - 12);
+
+      // Voltage Balance Checkpoints
+      for (const cp of checkpoints) {
+        const gateColor = cp.passed ? (cp.matched ? "#10b981" : "#f59e0b") : "#38bdf8";
+        ctx.save();
+        ctx.strokeStyle = gateColor;
+        ctx.lineWidth = 4;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(cp.x, track.y + 6);
+        ctx.lineTo(cp.x, track.y + track.h - 6);
+        ctx.stroke();
+        ctx.restore();
+
+        // Checkpoint badge above track
+        ctx.fillStyle = "rgba(24, 15, 10, 0.85)";
+        roundRect(cp.x - 68, track.y - 34, 136, 26, 6);
         ctx.fill();
-        ctx.strokeStyle = obs.hitTimer > 0 ? "#ef4444" : "#3e2210";
-        ctx.lineWidth = obs.hitTimer > 0 ? 4 : 3;
-        roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+        ctx.strokeStyle = gateColor;
+        ctx.lineWidth = 2;
+        roundRect(cp.x - 68, track.y - 34, 136, 26, 6);
         ctx.stroke();
 
-        ctx.fillStyle = "#fde68a";
+        ctx.fillStyle = cp.passed && cp.matched ? "#6ee7b7" : "#fef3c7";
         ctx.font = "bold 12px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(obs.label, obs.x + obs.w / 2, obs.y + obs.h / 2 + 4);
+        const prefix = cp.note ? `${cp.note} ` : "";
+        const label = cp.passed
+          ? (cp.matched ? `${prefix}Balanced! ✓` : `${prefix}Passed`)
+          : `${prefix}M1: ${cp.targetM1}% ±${cp.tolerance}%`;
+        ctx.fillText(label, cp.x, track.y - 17);
+      }
+
+      // Visible checkered Finish Line
+      const sq = 14;
+      const cols = 2;
+      const rows = Math.floor((track.h - 8) / sq);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          ctx.fillStyle = (r + c) % 2 === 0 ? "#f8fafc" : "#1e293b";
+          ctx.fillRect(track.finishX + c * sq, track.y + 4 + r * sq, sq, sq);
+        }
+      }
+
+      // Animated Finish Flagpole
+      const wave = Math.sin(time * 5) * 3;
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(track.finishX + 10, track.y - 44, 4, 48);
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.moveTo(track.finishX + 14, track.y - 44);
+      ctx.lineTo(track.finishX + 52, track.y - 35 + wave);
+      ctx.lineTo(track.finishX + 14, track.y - 24);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#fef3c7";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("FINISH", track.finishX + 14, track.y - 50);
+    }
+
+    function drawObstacles() {
+      for (const obs of obstacles) {
+        if (obs.isDrum) {
+          // Slow-moving drum-shaped obstacle
+          const cx = obs.x + obs.w / 2;
+          const cy = obs.y + obs.h / 2;
+          const r = obs.w / 2;
+          ctx.fillStyle = obs.color;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = obs.hitTimer > 0 ? "#ef4444" : "#fef3c7";
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.fillStyle = "#fef3c7";
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * 0.65, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#451a03";
+          ctx.font = "bold 10px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("DRUM", cx, cy + 4);
+        } else if (obs.isLightBarrier) {
+          // Simple moving neon light barrier
+          ctx.fillStyle = obs.hitTimer > 0 ? "#ef4444" : obs.color;
+          roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+          ctx.fill();
+          ctx.strokeStyle = "#f8fafc";
+          ctx.lineWidth = 2;
+          roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+          ctx.stroke();
+        } else if (obs.isString) {
+          // Dissonant string tension barrier with subtle vibration
+          const vib = Math.sin(time * 28) * 2;
+          ctx.fillStyle = "rgba(192, 38, 211, 0.25)";
+          roundRect(obs.x - 4, obs.y, obs.w + 8, obs.h, 6);
+          ctx.fill();
+
+          ctx.strokeStyle = obs.hitTimer > 0 ? "#ef4444" : obs.color;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(obs.x + obs.w / 2, obs.y);
+          ctx.quadraticCurveTo(obs.x + obs.w / 2 + vib, obs.y + obs.h / 2, obs.x + obs.w / 2, obs.y + obs.h);
+          ctx.stroke();
+
+          ctx.fillStyle = "#fdf4ff";
+          ctx.font = "bold 10px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("TENSION", obs.x + obs.w / 2, obs.y - 6);
+        } else if (isWin && currentLevel.number === 3) {
+          drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+            currentLevel = { number: 4, name: "Neon Music Raceway" };
+            resetRace();
+          });
+          drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+            resetRace();
+          });
+          drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+            currentLevel = { number: 1, name: "Beginner Workshop" };
+            gameState = "title";
+          });
+        } else {
+          ctx.fillStyle = obs.color;
+          roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+          ctx.fill();
+          ctx.strokeStyle = obs.hitTimer > 0 ? "#ef4444" : "#3e2210";
+          ctx.lineWidth = obs.hitTimer > 0 ? 4 : 3;
+          roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+          ctx.stroke();
+
+          ctx.fillStyle = "#fde68a";
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(obs.label, obs.x + obs.w / 2, obs.y + obs.h / 2 + 4);
+        }
       }
     }
-  }
 
-  function drawPauseOverlay() {
-    ctx.fillStyle = "rgba(18, 10, 6, 0.62)";
-    ctx.fillRect(0, 0, W, H);
+    function drawPauseOverlay() {
+      ctx.fillStyle = "rgba(18, 10, 6, 0.62)";
+      ctx.fillRect(0, 0, W, H);
 
-    const cardW = 460;
-    const cardH = 250;
-    const cardX = (W - cardW) / 2;
-    const cardY = (H - cardH) / 2 - 15;
+      const cardW = 460;
+      const cardH = 250;
+      const cardX = (W - cardW) / 2;
+      const cardY = (H - cardH) / 2 - 15;
 
-    ctx.fillStyle = "rgba(38, 22, 14, 0.96)";
-    roundRect(cardX, cardY, cardW, cardH, 18);
-    ctx.fill();
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 3;
-    roundRect(cardX, cardY, cardW, cardH, 18);
-    ctx.stroke();
-
-    ctx.fillStyle = "#fef3c7";
-    ctx.font = "bold 34px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("Game Paused", W / 2, cardY + 64);
-
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "15px sans-serif";
-    ctx.fillText(`Level ${currentLevel.number}: ${currentLevel.name}`, W / 2, cardY + 98);
-
-    drawButton("resumeOverlay", W / 2 - 175, cardY + 132, 165, 46, "Resume", "#10b981", "#06281e", () => {
-      gameState = "playing";
-    });
-    drawButton("restartOverlay", W / 2 + 10, cardY + 132, 165, 46, "Restart", "#f59e0b", "#1c1008", () => {
-      resetRace();
-    });
-    drawButton("menuOverlay", W / 2 - 85, cardY + 190, 170, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
-      currentLevel = { number: 1, name: "Beginner Workshop" };
-      gameState = "title";
-    });
-  }
-
-  function drawEndOverlay(isWin) {
-    ctx.fillStyle = "rgba(18, 10, 6, 0.65)";
-    ctx.fillRect(0, 0, W, H);
-
-    const cardW = 560;
-    const cardH = isWin && currentLevel.number === 2 ? 300 : 270;
-    const cardX = (W - cardW) / 2;
-    const cardY = (H - cardH) / 2 - 15;
-
-    ctx.fillStyle = "rgba(38, 22, 14, 0.96)";
-    roundRect(cardX, cardY, cardW, cardH, 18);
-    ctx.fill();
-    ctx.strokeStyle = isWin ? "#10b981" : "#ef4444";
-    ctx.lineWidth = 3;
-    roundRect(cardX, cardY, cardW, cardH, 18);
-    ctx.stroke();
-
-    ctx.fillStyle = "#fef3c7";
-    ctx.font = "bold 34px sans-serif";
-    ctx.textAlign = "center";
-    const titleText = isWin
-      ? (currentLevel.number === 2 ? "Level 2 COMPLETED!" : `Level ${currentLevel.number} Completed!`)
-      : "Time's Up!";
-    ctx.fillText(titleText, W / 2, cardY + 56);
-
-    if (isWin && currentLevel.number === 2) {
-      ctx.fillStyle = "#fde047";
-      ctx.font = "bold 18px sans-serif";
-      ctx.fillText("CONGRATULATIONS! You mastered the workshop!", W / 2, cardY + 90);
-    } else if (!isWin) {
-      ctx.fillStyle = "#fca5a5";
-      ctx.font = "15px sans-serif";
-      ctx.fillText(gameOverReason || "Time ran out before reaching the Finish Line!", W / 2, cardY + 86);
-    }
-
-    ctx.fillStyle = isWin ? "#6ee7b7" : "#fca5a5";
-    ctx.font = "bold 20px sans-serif";
-    ctx.fillText(`Final Score: ${Math.floor(score)}`, W / 2, cardY + (isWin && currentLevel.number === 2 ? 128 : 114));
-
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = "16px sans-serif";
-    if (isWin && currentLevel.number === 2) {
-      ctx.fillText(`Completed Combos: ${cleanPasses}  |  Best Streak: ${bestCombo}x`, W / 2, cardY + 160);
-      ctx.fillText(`Time: ${elapsedTime.toFixed(1)}s  |  Remaining: ${Math.max(0, timeLeft).toFixed(1)}s`, W / 2, cardY + 188);
-    } else if (isWin && currentLevel.number === 3) {
-      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
-        currentLevel = { number: 4, name: "Neon Music Raceway" };
-        resetRace();
-      });
-      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
-        resetRace();
-      });
-      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
-        currentLevel = { number: 1, name: "Beginner Workshop" };
-        gameState = "title";
-      });
-    } else {
-      ctx.fillText(`Time: ${elapsedTime.toFixed(1)}s  |  Remaining: ${Math.max(0, timeLeft).toFixed(1)}s`, W / 2, cardY + 138);
-    }
-
-    if (isWin && currentLevel.number === 1) {
-      drawButton("nextLevel", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 2", "#38bdf8", "#082f49", () => {
-        currentLevel = { number: 2, name: "Advanced Soundboard" };
-        resetRace();
-      });
-      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
-        resetRace();
-      });
-      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
-        currentLevel = { number: 1, name: "Beginner Workshop" };
-        gameState = "title";
-      });
-    } else if (isWin && currentLevel.number === 2) {
-      drawButton("nextLevel3", W / 2 - 115, cardY + 196, 230, 42, "Continue to Level 3", "#38bdf8", "#082f49", () => {
-        currentLevel = { number: 3, name: "Melody Challenge" };
-        resetRace();
-      });
-      drawButton("playAgain", W / 2 - 175, cardY + 246, 165, 38, "Play Again", "#10b981", "#06281e", () => {
-        resetRace();
-      });
-      drawButton("mainMenu", W / 2 + 10, cardY + 246, 165, 38, "Main Menu", "#94a3b8", "#0f172a", () => {
-        currentLevel = { number: 1, name: "Beginner Workshop" };
-        gameState = "title";
-      });
-    } else if (isWin && currentLevel.number === 3) {
-      drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
-        currentLevel = { number: 4, name: "Neon Music Raceway" };
-        resetRace();
-      });
-      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
-        resetRace();
-      });
-      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
-        currentLevel = { number: 1, name: "Beginner Workshop" };
-        gameState = "title";
-      });
-    } else {
-      const btnY = isWin && currentLevel.number === 2 ? cardY + 220 : cardY + 180;
-      const retryLabel = isWin ? "Play Again" : "Retry Level";
-      drawButton("playAgain", W / 2 - 185, btnY, 170, 48, retryLabel, "#10b981", "#06281e", () => {
-        resetRace();
-      });
-      drawButton("mainMenu", W / 2 + 15, btnY, 170, 48, "Main Menu", "#94a3b8", "#0f172a", () => {
-        currentLevel = { number: 1, name: "Beginner Workshop" };
-        gameState = "title";
-      });
-    }
-  }
-
-  function render() {
-    uiButtons = [];
-    ctx.clearRect(0, 0, W, H);
-    drawWorkshopBackground();
-    drawRacingTrack();
-    drawObstacles();
-
-    // Draw particles
-    particles.forEach((p) => {
-      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(38, 22, 14, 0.96)";
+      roundRect(cardX, cardY, cardW, cardH, 18);
       ctx.fill();
-    });
-    ctx.globalAlpha = 1;
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 3;
+      roundRect(cardX, cardY, cardW, cardH, 18);
+      ctx.stroke();
 
-    drawPlayerVehicle();
-    drawHUD();
+      ctx.fillStyle = "#fef3c7";
+      ctx.font = "bold 34px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Game Paused", W / 2, cardY + 64);
 
-    if (gameState === "title") {
-      drawTitleOverlay();
-    } else if (gameState === "howto") {
-      drawHowToPlayOverlay();
-    } else if (gameState === "paused") {
-      drawPauseOverlay();
-    } else if (gameState === "finished") {
-      drawEndOverlay(true);
-    } else if (gameState === "gameover") {
-      drawEndOverlay(false);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "15px sans-serif";
+      ctx.fillText(`Level ${currentLevel.number}: ${currentLevel.name}`, W / 2, cardY + 98);
+
+      drawButton("resumeOverlay", W / 2 - 175, cardY + 132, 165, 46, "Resume", "#10b981", "#06281e", () => {
+        gameState = "playing";
+      });
+      drawButton("restartOverlay", W / 2 + 10, cardY + 132, 165, 46, "Restart", "#f59e0b", "#1c1008", () => {
+        resetRace();
+      });
+      drawButton("menuOverlay", W / 2 - 85, cardY + 190, 170, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+        currentLevel = { number: 1, name: "Beginner Workshop" };
+        gameState = "title";
+      });
     }
-  }
 
-  let lastTime = performance.now();
-  function loop(now) {
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
-    lastTime = now;
-    update(dt);
-    render();
+    function drawEndOverlay(isWin) {
+      ctx.fillStyle = "rgba(18, 10, 6, 0.65)";
+      ctx.fillRect(0, 0, W, H);
+
+      const cardW = 560;
+      const cardH = isWin && currentLevel.number === 2 ? 300 : 270;
+      const cardX = (W - cardW) / 2;
+      const cardY = (H - cardH) / 2 - 15;
+
+      ctx.fillStyle = "rgba(38, 22, 14, 0.96)";
+      roundRect(cardX, cardY, cardW, cardH, 18);
+      ctx.fill();
+      ctx.strokeStyle = isWin ? "#10b981" : "#ef4444";
+      ctx.lineWidth = 3;
+      roundRect(cardX, cardY, cardW, cardH, 18);
+      ctx.stroke();
+
+      ctx.fillStyle = "#fef3c7";
+      ctx.font = "bold 34px sans-serif";
+      ctx.textAlign = "center";
+      const titleText = isWin
+        ? (currentLevel.number === 2 ? "Level 2 COMPLETED!" : `Level ${currentLevel.number} Completed!`)
+        : "Time's Up!";
+      ctx.fillText(titleText, W / 2, cardY + 56);
+
+      if (isWin && currentLevel.number === 2) {
+        ctx.fillStyle = "#fde047";
+        ctx.font = "bold 18px sans-serif";
+        ctx.fillText("CONGRATULATIONS! You mastered the workshop!", W / 2, cardY + 90);
+      } else if (!isWin) {
+        ctx.fillStyle = "#fca5a5";
+        ctx.font = "15px sans-serif";
+        ctx.fillText(gameOverReason || "Time ran out before reaching the Finish Line!", W / 2, cardY + 86);
+      }
+
+      ctx.fillStyle = isWin ? "#6ee7b7" : "#fca5a5";
+      ctx.font = "bold 20px sans-serif";
+      ctx.fillText(`Final Score: ${Math.floor(score)}`, W / 2, cardY + (isWin && currentLevel.number === 2 ? 128 : 114));
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "16px sans-serif";
+      if (isWin && currentLevel.number === 2) {
+        ctx.fillText(`Completed Combos: ${cleanPasses}  |  Best Streak: ${bestCombo}x`, W / 2, cardY + 160);
+        ctx.fillText(`Time: ${elapsedTime.toFixed(1)}s  |  Remaining: ${Math.max(0, timeLeft).toFixed(1)}s`, W / 2, cardY + 188);
+      } else if (isWin && currentLevel.number === 3) {
+        drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+          currentLevel = { number: 4, name: "Neon Music Raceway" };
+          resetRace();
+        });
+        drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+          resetRace();
+        });
+        drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+          currentLevel = { number: 1, name: "Beginner Workshop" };
+          gameState = "title";
+        });
+      } else {
+        ctx.fillText(`Time: ${elapsedTime.toFixed(1)}s  |  Remaining: ${Math.max(0, timeLeft).toFixed(1)}s`, W / 2, cardY + 138);
+      }
+
+      if (isWin && currentLevel.number === 1) {
+        drawButton("nextLevel", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 2", "#38bdf8", "#082f49", () => {
+          currentLevel = { number: 2, name: "Advanced Soundboard" };
+          resetRace();
+        });
+        drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+          resetRace();
+        });
+        drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+          currentLevel = { number: 1, name: "Beginner Workshop" };
+          gameState = "title";
+        });
+      } else if (isWin && currentLevel.number === 2) {
+        drawButton("nextLevel3", W / 2 - 115, cardY + 196, 230, 42, "Continue to Level 3", "#38bdf8", "#082f49", () => {
+          currentLevel = { number: 3, name: "Melody Challenge" };
+          resetRace();
+        });
+        drawButton("playAgain", W / 2 - 175, cardY + 246, 165, 38, "Play Again", "#10b981", "#06281e", () => {
+          resetRace();
+        });
+        drawButton("mainMenu", W / 2 + 10, cardY + 246, 165, 38, "Main Menu", "#94a3b8", "#0f172a", () => {
+          currentLevel = { number: 1, name: "Beginner Workshop" };
+          gameState = "title";
+        });
+      } else if (isWin && currentLevel.number === 3) {
+        drawButton("nextLevel4", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 4", "#38bdf8", "#082f49", () => {
+          currentLevel = { number: 4, name: "Neon Music Raceway" };
+          resetRace();
+        });
+        drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+          resetRace();
+        });
+        drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+          currentLevel = { number: 1, name: "Beginner Workshop" };
+          gameState = "title";
+        });
+      } else if (isWin && currentLevel.number === 4) {
+        drawButton("nextLevel5", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 5", "#38bdf8", "#082f49", () => {
+          currentLevel = { number: 5, name: "Drumbeat Speedway" };
+          resetRace();
+        });
+        drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+          resetRace();
+        });
+        drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+          currentLevel = { number: 1, name: "Beginner Workshop" };
+          gameState = "title";
+        });
+      } else {
+        const btnY = isWin && currentLevel.number === 2 ? cardY + 220 : cardY + 180;
+        const retryLabel = isWin ? "Play Again" : "Retry Level";
+        drawButton("playAgain", W / 2 - 185, btnY, 170, 48, retryLabel, "#10b981", "#06281e", () => {
+          resetRace();
+        });
+        drawButton("mainMenu", W / 2 + 15, btnY, 170, 48, "Main Menu", "#94a3b8", "#0f172a", () => {
+          currentLevel = { number: 1, name: "Beginner Workshop" };
+          gameState = "title";
+        });
+      }
+    }
+
+    function render() {
+      uiButtons = [];
+      ctx.clearRect(0, 0, W, H);
+      drawWorkshopBackground();
+      drawRacingTrack();
+      drawObstacles();
+
+      // Draw particles
+      particles.forEach((p) => {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      drawPlayerVehicle();
+      drawHUD();
+
+      if (gameState === "title") {
+        drawTitleOverlay();
+      } else if (gameState === "howto") {
+        drawHowToPlayOverlay();
+      } else if (gameState === "paused") {
+        drawPauseOverlay();
+      } else if (gameState === "finished") {
+        drawEndOverlay(true);
+      } else if (gameState === "gameover") {
+        drawEndOverlay(false);
+      }
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
     requestAnimationFrame(loop);
-  }
-
-  requestAnimationFrame(loop);
-})();
+  };
