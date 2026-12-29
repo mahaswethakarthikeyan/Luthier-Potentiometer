@@ -29,6 +29,40 @@
     }
   });
 
+  // Mouse state (in canvas coordinates)
+  const mouse = {
+    x: W * 0.5,
+    y: H * 0.68,
+    down: false,
+  };
+
+  function updateMousePos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = W / rect.width;
+    const scaleY = H / rect.height;
+    mouse.x = (e.clientX - rect.left) * scaleX;
+    mouse.y = (e.clientY - rect.top) * scaleY;
+  }
+
+  canvas.addEventListener("mousemove", updateMousePos);
+  canvas.addEventListener("mousedown", (e) => {
+    updateMousePos(e);
+    mouse.down = true;
+  });
+  window.addEventListener("mouseup", () => {
+    mouse.down = false;
+  });
+  canvas.addEventListener("mouseleave", () => {
+    mouse.down = false;
+  });
+
+  // Basic workshop obstacles for collision detection
+  const obstacles = [
+    { x: 130, y: H * 0.72, w: 120, h: 64, color: "#8b5a2b", label: "Bench" },
+    { x: W - 260, y: H * 0.70, w: 110, h: 72, color: "#a0522d", label: "Crate" },
+    { x: W * 0.5 - 45, y: H * 0.44, w: 90, h: 46, color: "#6b4423", label: "Shelf" },
+  ];
+
   // Particles for motor exhaust / wood dust / musical sparkles
   const particles = [];
 
@@ -438,12 +472,12 @@
 
     // Bottom-center controls hint
     ctx.fillStyle = "rgba(24, 15, 10, 0.68)";
-    roundRect(W / 2 - 220, H - 40, 440, 28, 8);
+    roundRect(W / 2 - 280, H - 40, 560, 28, 8);
     ctx.fill();
     ctx.fillStyle = "#e2e8f0";
     ctx.font = "13px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("Controls: W/A/S/D or Arrow Keys to drive the dual-motor craft", W / 2, H - 21);
+    ctx.fillText("Controls: A/D or Left/Right (W/S Up/Down) | Hold Mouse to steer", W / 2, H - 21);
   }
 
   function drawMotorBar(x, y, label, power) {
@@ -519,7 +553,21 @@
       if (keys["ArrowDown"] || keys["KeyS"]) throttle -= 0.7;
       if (keys["ArrowLeft"] || keys["KeyA"]) steer -= 1;
       if (keys["ArrowRight"] || keys["KeyD"]) steer += 1;
+
+      // Simple mouse controls: hold mouse button to steer smoothly toward cursor
+      if (mouse.down) {
+        const dx = mouse.x - player.x;
+        const dy = mouse.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 14) {
+          steer += Math.max(-1, Math.min(1, dx / 90));
+          throttle += Math.max(-1, Math.min(1, -dy / 90));
+        }
+      }
     }
+
+    steer = Math.max(-1, Math.min(1, steer));
+    throttle = Math.max(-1, Math.min(1, throttle));
 
     // Differential drive for two motors
     player.motorLeft.targetPower = Math.max(-1, Math.min(1, throttle + steer * 0.65));
@@ -552,23 +600,57 @@
     const targetAngle = Math.max(-0.18, Math.min(0.18, player.vx * 0.0006));
     player.angle += (targetAngle - player.angle) * Math.min(1, dt * 10);
 
-    // Keep vehicle inside workshop bounds
-    const marginX = 72;
-    const minY = H * 0.36;
-    const maxY = H - 54;
-    if (player.x < marginX) {
-      player.x = marginX;
+    // Keep vehicle inside the game screen
+    const halfW = player.width / 2 + 8;
+    const halfH = player.height / 2 + 8;
+    if (player.x < halfW) {
+      player.x = halfW;
       player.vx = 0;
-    } else if (player.x > W - marginX) {
-      player.x = W - marginX;
+    } else if (player.x > W - halfW) {
+      player.x = W - halfW;
       player.vx = 0;
     }
-    if (player.y < minY) {
-      player.y = minY;
+    if (player.y < halfH) {
+      player.y = halfH;
       player.vy = 0;
-    } else if (player.y > maxY) {
-      player.y = maxY;
+    } else if (player.y > H - halfH) {
+      player.y = H - halfH;
       player.vy = 0;
+    }
+
+    // Basic AABB collision detection with workshop obstacles
+    const pLeft = player.x - player.width / 2;
+    const pRight = player.x + player.width / 2;
+    const pTop = player.y - player.height / 2;
+    const pBottom = player.y + player.height / 2;
+
+    for (const obs of obstacles) {
+      const oLeft = obs.x;
+      const oRight = obs.x + obs.w;
+      const oTop = obs.y;
+      const oBottom = obs.y + obs.h;
+
+      if (pRight > oLeft && pLeft < oRight && pBottom > oTop && pTop < oBottom) {
+        const overlapLeft = pRight - oLeft;
+        const overlapRight = oRight - pLeft;
+        const overlapTop = pBottom - oTop;
+        const overlapBottom = oBottom - pTop;
+        const minOverlap = Math.min(overlapLeft, overlapRight, overlapTop, overlapBottom);
+
+        if (minOverlap === overlapLeft) {
+          player.x -= overlapLeft;
+          player.vx = Math.min(0, player.vx);
+        } else if (minOverlap === overlapRight) {
+          player.x += overlapRight;
+          player.vx = Math.max(0, player.vx);
+        } else if (minOverlap === overlapTop) {
+          player.y -= overlapTop;
+          player.vy = Math.min(0, player.vy);
+        } else {
+          player.y += overlapBottom;
+          player.vy = Math.max(0, player.vy);
+        }
+      }
     }
 
     // Spawn motor particles when motors are active
@@ -607,9 +689,27 @@
     }
   }
 
+  function drawObstacles() {
+    for (const obs of obstacles) {
+      ctx.fillStyle = obs.color;
+      roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+      ctx.fill();
+      ctx.strokeStyle = "#3e2210";
+      ctx.lineWidth = 3;
+      roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+      ctx.stroke();
+
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(obs.label, obs.x + obs.w / 2, obs.y + obs.h / 2 + 4);
+    }
+  }
+
   function render() {
     ctx.clearRect(0, 0, W, H);
     drawWorkshopBackground();
+    drawObstacles();
 
     // Draw particles
     particles.forEach((p) => {
