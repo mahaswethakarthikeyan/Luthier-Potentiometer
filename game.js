@@ -7,7 +7,7 @@
   const W = canvas.width;
   const H = canvas.height;
 
-  // Game state: "title" | "howto" | "playing" | "finished" | "gameover"
+  // Game state: "title" | "howto" | "playing" | "paused" | "finished" | "gameover"
   let gameState = "title";
   let time = 0;
   let score = 0;
@@ -119,7 +119,20 @@
       resetRace();
     } else if (gameState === "howto" && e.code === "Escape") {
       gameState = "title";
+    } else if (gameState === "playing" && (e.code === "KeyP" || e.code === "Escape")) {
+      mouse.down = false;
+      activeSlider = null;
+      gameState = "paused";
+    } else if (gameState === "paused" && (e.code === "KeyP" || e.code === "Escape")) {
+      gameState = "playing";
+    } else if ((gameState === "playing" || gameState === "paused") && e.code === "KeyR") {
+      resetRace();
     }
+  });
+  window.addEventListener("blur", () => {
+    for (const k in keys) keys[k] = false;
+    mouse.down = false;
+    activeSlider = null;
   });
   window.addEventListener("keyup", (e) => {
     keys[e.code] = false;
@@ -686,6 +699,21 @@
     ctx.font = "12px sans-serif";
     ctx.fillText(`Level ${currentLevel.number}: ${currentLevel.name}`, 34, 60);
 
+    // Pause & Instant Restart buttons during gameplay
+    if (gameState === "playing" || gameState === "paused") {
+      drawButton("pauseBtn", 318, 16, 92, 34, gameState === "paused" ? "Resume" : "Pause", "#38bdf8", "#082f49", () => {
+        if (gameState === "playing") {
+          mouse.down = false;
+          activeSlider = null;
+          gameState = "paused";
+        } else {
+          gameState = "playing";
+        }
+      });
+      drawButton("restartBtn", 318, 56, 92, 30, "Restart", "#f59e0b", "#1c1008", () => {
+        resetRace();
+      });
+    }
     // Top-center Score, Combo & Countdown Timer
     const hudW = 340;
     const hudX = W / 2 - hudW / 2;
@@ -933,6 +961,9 @@
   // --- Update & Main Loop ---
 
   function update(dt) {
+    if (gameState === "paused") {
+      return;
+    }
     time += dt;
 
     let throttle = 0;
@@ -1318,6 +1349,44 @@
     }
   }
 
+  function drawPauseOverlay() {
+    ctx.fillStyle = "rgba(18, 10, 6, 0.62)";
+    ctx.fillRect(0, 0, W, H);
+
+    const cardW = 460;
+    const cardH = 250;
+    const cardX = (W - cardW) / 2;
+    const cardY = (H - cardH) / 2 - 15;
+
+    ctx.fillStyle = "rgba(38, 22, 14, 0.96)";
+    roundRect(cardX, cardY, cardW, cardH, 18);
+    ctx.fill();
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 3;
+    roundRect(cardX, cardY, cardW, cardH, 18);
+    ctx.stroke();
+
+    ctx.fillStyle = "#fef3c7";
+    ctx.font = "bold 34px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Game Paused", W / 2, cardY + 64);
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "15px sans-serif";
+    ctx.fillText(`Level ${currentLevel.number}: ${currentLevel.name}`, W / 2, cardY + 98);
+
+    drawButton("resumeOverlay", W / 2 - 175, cardY + 132, 165, 46, "Resume", "#10b981", "#06281e", () => {
+      gameState = "playing";
+    });
+    drawButton("restartOverlay", W / 2 + 10, cardY + 132, 165, 46, "Restart", "#f59e0b", "#1c1008", () => {
+      resetRace();
+    });
+    drawButton("menuOverlay", W / 2 - 85, cardY + 190, 170, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+      currentLevel = { number: 1, name: "Beginner Workshop" };
+      gameState = "title";
+    });
+  }
+
   function drawEndOverlay(isWin) {
     ctx.fillStyle = "rgba(18, 10, 6, 0.65)";
     ctx.fillRect(0, 0, W, H);
@@ -1410,6 +1479,8 @@
       drawTitleOverlay();
     } else if (gameState === "howto") {
       drawHowToPlayOverlay();
+    } else if (gameState === "paused") {
+      drawPauseOverlay();
     } else if (gameState === "finished") {
       drawEndOverlay(true);
     } else if (gameState === "gameover") {
