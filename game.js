@@ -11,6 +11,7 @@
   let gameState = "title";
   let time = 0;
   let score = 0;
+  let combo = 0;
   let timeLeft = 60.0;
   let lastProgressX = 0;
 
@@ -41,6 +42,7 @@
     player.angle = 0;
     particles.length = 0;
     score = 0;
+    combo = 0;
     timeLeft = 60.0;
     lastProgressX = track.startX;
     feedbackBanner.timer = 0;
@@ -590,8 +592,8 @@
     ctx.font = "12px sans-serif";
     ctx.fillText(`Level ${currentLevel.number}: ${currentLevel.name}`, 34, 60);
 
-    // Top-center Score & Countdown Timer
-    const hudW = 280;
+    // Top-center Score, Combo & Countdown Timer
+    const hudW = 340;
     const hudX = W / 2 - hudW / 2;
     ctx.fillStyle = "rgba(24, 15, 10, 0.84)";
     roundRect(hudX, 16, hudW, 56, 12);
@@ -604,15 +606,19 @@
     ctx.fillStyle = "#94a3b8";
     ctx.font = "bold 11px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("SCORE", hudX + 70, 34);
-    ctx.fillText("TIME LEFT", hudX + 210, 34);
+    ctx.fillText("SCORE", hudX + 60, 34);
+    ctx.fillText("COMBO", hudX + 170, 34);
+    ctx.fillText("TIME LEFT", hudX + 280, 34);
 
     ctx.fillStyle = "#38bdf8";
     ctx.font = "bold 22px sans-serif";
-    ctx.fillText(`${Math.floor(score)}`, hudX + 70, 58);
+    ctx.fillText(`${Math.floor(score)}`, hudX + 60, 58);
+
+    ctx.fillStyle = combo > 0 ? "#f59e0b" : "#64748b";
+    ctx.fillText(`${combo}x`, hudX + 170, 58);
 
     ctx.fillStyle = timeLeft <= 10 ? "#ef4444" : "#34d399";
-    ctx.fillText(`${Math.max(0, timeLeft).toFixed(1)}s`, hudX + 210, 58);
+    ctx.fillText(`${Math.max(0, timeLeft).toFixed(1)}s`, hudX + 280, 58);
 
     // Top-right Potentiometer Sliders & Voltage Display + Balance Indicator
     ctx.fillStyle = "rgba(24, 15, 10, 0.84)";
@@ -883,10 +889,26 @@
           const diff = Math.abs(sliders[0].value - cp.targetM1);
           if (diff <= cp.tolerance) {
             cp.matched = true;
-            score += 100;
-            feedbackBanner = { text: "Great Balance! +100", color: "#10b981", timer: 2.2 };
+            combo += 1;
+            const pts = 100 + (combo - 1) * 50;
+            score += pts;
+            if (combo >= 2) {
+              timeLeft += 3.0;
+              feedbackBanner = {
+                text: `Awesome ${combo}x Combo! +${pts} & +3s`,
+                color: "#10b981",
+                timer: 2.5,
+              };
+            } else {
+              feedbackBanner = {
+                text: `Great Balance! +${pts}`,
+                color: "#10b981",
+                timer: 2.2,
+              };
+            }
           } else {
             cp.matched = false;
+            combo = 0;
             score += 25;
             feedbackBanner = { text: "Close! Keep Going +25", color: "#fcd34d", timer: 2.0 };
           }
