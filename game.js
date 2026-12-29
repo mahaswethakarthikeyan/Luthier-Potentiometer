@@ -13,9 +13,10 @@
   let score = 0;
   let combo = 0;
   let timeLeft = 60.0;
+  let elapsedTime = 0;
   let lastProgressX = 0;
 
-  const currentLevel = {
+  let currentLevel = {
     number: 1,
     name: "Beginner Workshop",
   };
@@ -44,6 +45,7 @@
     score = 0;
     combo = 0;
     timeLeft = 60.0;
+    elapsedTime = 0;
     lastProgressX = track.startX;
     feedbackBanner.timer = 0;
     checkpoints.forEach((cp) => {
@@ -869,6 +871,7 @@
       }
 
       // Countdown timer & score
+      elapsedTime += dt;
       timeLeft -= dt;
       if (player.x > lastProgressX) {
         score += (player.x - lastProgressX) * 0.5 * balanceBonus;
@@ -1177,15 +1180,15 @@
   }
 
   function drawEndOverlay(isWin) {
-    ctx.fillStyle = "rgba(18, 10, 6, 0.62)";
+    ctx.fillStyle = "rgba(18, 10, 6, 0.65)";
     ctx.fillRect(0, 0, W, H);
 
-    const cardW = 500;
-    const cardH = 240;
+    const cardW = 540;
+    const cardH = 270;
     const cardX = (W - cardW) / 2;
     const cardY = (H - cardH) / 2 - 15;
 
-    ctx.fillStyle = "rgba(38, 22, 14, 0.95)";
+    ctx.fillStyle = "rgba(38, 22, 14, 0.96)";
     roundRect(cardX, cardY, cardW, cardH, 18);
     ctx.fill();
     ctx.strokeStyle = isWin ? "#10b981" : "#ef4444";
@@ -1194,20 +1197,39 @@
     ctx.stroke();
 
     ctx.fillStyle = "#fef3c7";
-    ctx.font = "bold 36px sans-serif";
+    ctx.font = "bold 34px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(isWin ? "Finish Line Reached!" : "Time's Up!", W / 2, cardY + 68);
+    ctx.fillText(isWin ? `Level ${currentLevel.number} Completed!` : "Time's Up!", W / 2, cardY + 62);
 
     ctx.fillStyle = isWin ? "#6ee7b7" : "#fca5a5";
     ctx.font = "bold 20px sans-serif";
-    ctx.fillText(`Final Score: ${Math.floor(score)}`, W / 2, cardY + 114);
+    ctx.fillText(`Final Score: ${Math.floor(score)}`, W / 2, cardY + 106);
 
-    drawButton("playAgain", W / 2 - 185, cardY + 156, 170, 48, "Play Again", "#10b981", "#06281e", () => {
-      resetRace();
-    });
-    drawButton("mainMenu", W / 2 + 15, cardY + 156, 170, 48, "Main Menu", "#94a3b8", "#0f172a", () => {
-      gameState = "title";
-    });
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "16px sans-serif";
+    ctx.fillText(`Time: ${elapsedTime.toFixed(1)}s  |  Remaining: ${Math.max(0, timeLeft).toFixed(1)}s`, W / 2, cardY + 138);
+
+    if (isWin && currentLevel.number === 1) {
+      drawButton("nextLevel", W / 2 - 115, cardY + 162, 230, 44, "Continue to Level 2", "#38bdf8", "#082f49", () => {
+        currentLevel = { number: 2, name: "Master Luthier Bench" };
+        resetRace();
+      });
+      drawButton("playAgain", W / 2 - 175, cardY + 216, 165, 40, "Play Again", "#10b981", "#06281e", () => {
+        resetRace();
+      });
+      drawButton("mainMenu", W / 2 + 10, cardY + 216, 165, 40, "Main Menu", "#94a3b8", "#0f172a", () => {
+        currentLevel = { number: 1, name: "Beginner Workshop" };
+        gameState = "title";
+      });
+    } else {
+      drawButton("playAgain", W / 2 - 185, cardY + 180, 170, 48, "Play Again", "#10b981", "#06281e", () => {
+        resetRace();
+      });
+      drawButton("mainMenu", W / 2 + 15, cardY + 180, 170, 48, "Main Menu", "#94a3b8", "#0f172a", () => {
+        currentLevel = { number: 1, name: "Beginner Workshop" };
+        gameState = "title";
+      });
+    }
   }
 
   function render() {
