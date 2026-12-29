@@ -11,12 +11,17 @@
   let gameState = "title";
   let time = 0;
   let score = 0;
-  let timeLeft = 45.0;
+  let timeLeft = 60.0;
   let lastProgressX = 0;
 
+  const currentLevel = {
+    number: 1,
+    name: "Beginner Workshop",
+  };
+
   const track = {
-    y: H * 0.60,
-    h: H * 0.30,
+    y: H * 0.52,
+    h: H * 0.38,
     startX: 110,
     finishX: W - 115,
   };
@@ -29,7 +34,7 @@
     player.angle = 0;
     particles.length = 0;
     score = 0;
-    timeLeft = 45.0;
+    timeLeft = 60.0;
     lastProgressX = track.startX;
     gameState = "playing";
   }
@@ -170,11 +175,8 @@
     activeSlider = null;
   });
 
-  // Basic workshop obstacles on the track
-  const obstacles = [
-    { x: 410, y: track.y + 24, w: 72, h: 48, color: "#8b5a2b", label: "Bench" },
-    { x: 740, y: track.y + track.h - 74, w: 72, h: 48, color: "#a0522d", label: "Crate" },
-  ];
+  // Beginner Workshop: track is free from difficult obstacles
+  const obstacles = [];
 
   // Particles for motor exhaust / wood dust / musical sparkles
   const particles = [];
@@ -570,7 +572,7 @@
 
     ctx.fillStyle = "#fcd34d";
     ctx.font = "12px sans-serif";
-    ctx.fillText("Dual-Motor Acoustic Workshop", 34, 60);
+    ctx.fillText(`Level ${currentLevel.number}: ${currentLevel.name}`, 34, 60);
 
     // Top-center Score & Countdown Timer
     const hudW = 280;
@@ -740,7 +742,7 @@
 
     ctx.fillStyle = "#fcd34d";
     ctx.font = "16px sans-serif";
-    ctx.fillText("Balance your dual motors and race across the acoustic workshop!", W / 2, cardY + 116);
+    ctx.fillText(`Level ${currentLevel.number}: ${currentLevel.name} — Smooth & Beginner-Friendly`, W / 2, cardY + 116);
 
     drawButton("start", W / 2 - 190, cardY + 168, 175, 50, "Start Game", "#f59e0b", "#1c1008", () => {
       resetRace();
