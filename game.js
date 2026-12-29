@@ -1,0 +1,642 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // Game state: "title" | "playing"
+  let gameState = "title";
+  let time = 0;
+
+  // Input tracking
+  const keys = Object.create(null);
+  window.addEventListener("keydown", (e) => {
+    keys[e.code] = true;
+    if (gameState === "title" && (e.code === "Space" || e.code === "Enter")) {
+      gameState = "playing";
+    }
+  });
+  window.addEventListener("keyup", (e) => {
+    keys[e.code] = false;
+  });
+
+  canvas.addEventListener("click", () => {
+    if (gameState === "title") {
+      gameState = "playing";
+    }
+  });
+
+  // Particles for motor exhaust / wood dust / musical sparkles
+  const particles = [];
+
+  function spawnParticle(x, y, vx, vy, color, size, life) {
+    particles.push({ x, y, vx, vy, color, size, life, maxLife: life });
+  }
+
+  // Player vehicle with two motors
+  const player = {
+    x: W * 0.5,
+    y: H * 0.68,
+    vx: 0,
+    vy: 0,
+    angle: 0,
+    width: 116,
+    height: 54,
+    motorLeft: {
+      power: 0,
+      targetPower: 0,
+      spin: 0,
+      heat: 0,
+    },
+    motorRight: {
+      power: 0,
+      targetPower: 0,
+      spin: 0,
+      heat: 0,
+    },
+  };
+
+  // Floating dust motes in workshop sunlight
+  const dustMotes = Array.from({ length: 34 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * (H * 0.78),
+    r: 1 + Math.random() * 2.2,
+    speed: 8 + Math.random() * 14,
+    phase: Math.random() * Math.PI * 2,
+  }));
+
+  // --- Drawing Helpers ---
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+  }
+
+  function drawWorkshopBackground() {
+    // 1. Warm sunlit workshop wall gradient
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, H * 0.78);
+    wallGrad.addColorStop(0, "#f6d8ae");
+    wallGrad.addColorStop(0.55, "#e6b47e");
+    wallGrad.addColorStop(1, "#c7854b");
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, 0, W, H * 0.78);
+
+    // Subtle vertical wood paneling lines
+    ctx.strokeStyle = "rgba(120, 62, 24, 0.14)";
+    ctx.lineWidth = 2;
+    for (let x = 40; x < W; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, H * 0.78);
+      ctx.stroke();
+    }
+
+    // 2. Large sunlit workshop window (left-center)
+    const winX = 70;
+    const winY = 48;
+    const winW = 210;
+    const winH = 220;
+
+    // Sky outside window
+    const skyGrad = ctx.createLinearGradient(winX, winY, winX, winY + winH);
+    skyGrad.addColorStop(0, "#5ec8f2");
+    skyGrad.addColorStop(1, "#b6ebff");
+    ctx.fillStyle = skyGrad;
+    roundRect(winX, winY, winW, winH, 8);
+    ctx.fill();
+
+    // Window frame & mullions
+    ctx.strokeStyle = "#5c3317";
+    ctx.lineWidth = 10;
+    roundRect(winX, winY, winW, winH, 8);
+    ctx.stroke();
+
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(winX + winW / 2, winY);
+    ctx.lineTo(winX + winW / 2, winY + winH);
+    ctx.moveTo(winX, winY + winH / 2);
+    ctx.lineTo(winX + winW, winY + winH / 2);
+    ctx.stroke();
+
+    // Sunbeams diagonal
+    ctx.save();
+    ctx.fillStyle = "rgba(255, 247, 205, 0.16)";
+    ctx.beginPath();
+    ctx.moveTo(winX, winY + winH);
+    ctx.lineTo(winX + winW, winY);
+    ctx.lineTo(winX + winW + 280, H * 0.78);
+    ctx.lineTo(winX + 120, H * 0.78);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 3. Colourful Pegboard with Luthier Tools (center-right)
+    const pegX = 340;
+    const pegY = 58;
+    const pegW = 360;
+    const pegH = 210;
+    ctx.fillStyle = "#3f6e73";
+    roundRect(pegX, pegY, pegW, pegH, 10);
+    ctx.fill();
+    ctx.strokeStyle = "#26474a";
+    ctx.lineWidth = 5;
+    roundRect(pegX, pegY, pegW, pegH, 10);
+    ctx.stroke();
+
+    // Pegboard holes
+    ctx.fillStyle = "rgba(20, 38, 40, 0.45)";
+    for (let px = pegX + 22; px < pegX + pegW - 14; px += 24) {
+      for (let py = pegY + 22; py < pegY + pegH - 14; py += 24) {
+        ctx.beginPath();
+        ctx.arc(px, py, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Hanging tools on pegboard: Saw, Chisels, Clamps, Tuning Fork
+    // Hand saw
+    ctx.fillStyle = "#cbd5e1";
+    ctx.beginPath();
+    ctx.moveTo(pegX + 44, pegY + 46);
+    ctx.lineTo(pegX + 68, pegY + 46);
+    ctx.lineTo(pegX + 62, pegY + 165);
+    ctx.lineTo(pegX + 48, pegY + 165);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#d9534f";
+    roundRect(pegX + 40, pegY + 28, 32, 24, 6);
+    ctx.fill();
+
+    // Chisels (3 colourful handles)
+    const chiselColors = ["#e07a5f", "#f2cc8f", "#81b29a"];
+    chiselColors.forEach((col, i) => {
+      const cx = pegX + 115 + i * 32;
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(cx - 3, pegY + 86, 6, 66);
+      ctx.fillStyle = col;
+      roundRect(cx - 7, pegY + 44, 14, 44, 5);
+      ctx.fill();
+    });
+
+    // F-clamp
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(pegX + 245, pegY + 40);
+    ctx.lineTo(pegX + 245, pegY + 165);
+    ctx.moveTo(pegX + 245, pegY + 45);
+    ctx.lineTo(pegX + 285, pegY + 45);
+    ctx.moveTo(pegX + 245, pegY + 115);
+    ctx.lineTo(pegX + 285, pegY + 115);
+    ctx.stroke();
+    ctx.fillStyle = "#e76f51";
+    roundRect(pegX + 280, pegY + 110, 14, 34, 4);
+    ctx.fill();
+
+    // 4. Hanging Acoustic Instruments (right side)
+    drawHangingGuitar(810, 125, "#d97706", "#78350f", 1.0);
+    drawHangingGuitar(955, 138, "#b91c1c", "#450a0a", 0.88);
+    drawHangingGuitar(1085, 128, "#0f766e", "#134e4a", 0.94);
+
+    // 5. Shelf with colourful varnish/stain jars
+    ctx.fillStyle = "#7c4724";
+    roundRect(330, 315, 380, 16, 4);
+    ctx.fill();
+    const jarColors = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#ec4899"];
+    jarColors.forEach((col, i) => {
+      const jx = 355 + i * 58;
+      const jy = 277;
+      ctx.fillStyle = col;
+      roundRect(jx, jy, 28, 38, 6);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.fillRect(jx + 5, jy + 6, 5, 24);
+      ctx.fillStyle = "#475569";
+      roundRect(jx + 4, jy - 6, 20, 8, 2);
+      ctx.fill();
+    });
+
+    // 6. Workshop Floor & Workbench
+    const floorGrad = ctx.createLinearGradient(0, H * 0.78, 0, H);
+    floorGrad.addColorStop(0, "#7c4a27");
+    floorGrad.addColorStop(1, "#4a2914");
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, H * 0.78, W, H * 0.22);
+
+    // Floorboards
+    ctx.strokeStyle = "rgba(35, 16, 6, 0.35)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.78);
+    ctx.lineTo(W, H * 0.78);
+    ctx.stroke();
+
+    for (let fy = H * 0.84; fy < H; fy += 34) {
+      ctx.beginPath();
+      ctx.moveTo(0, fy);
+      ctx.lineTo(W, fy);
+      ctx.stroke();
+    }
+
+    // Floating dust motes in sunlight
+    dustMotes.forEach((m) => {
+      const mx = (m.x + time * m.speed) % W;
+      const my = m.y + Math.sin(time * 1.4 + m.phase) * 8;
+      ctx.fillStyle = "rgba(255, 248, 214, 0.45)";
+      ctx.beginPath();
+      ctx.arc(mx, my, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function drawHangingGuitar(x, y, bodyColor, trimColor, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    // Wall hook
+    ctx.fillStyle = "#334155";
+    ctx.beginPath();
+    ctx.arc(0, -82, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Neck
+    ctx.fillStyle = "#5c3317";
+    roundRect(-7, -75, 14, 85, 3);
+    ctx.fill();
+
+    // Headstock
+    ctx.fillStyle = trimColor;
+    roundRect(-11, -92, 22, 20, 4);
+    ctx.fill();
+
+    // Body (upper & lower bout)
+    ctx.fillStyle = bodyColor;
+    ctx.beginPath();
+    ctx.arc(0, 22, 28, 0, Math.PI * 2);
+    ctx.arc(0, 60, 38, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = trimColor;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Soundhole
+    ctx.fillStyle = "#1e120b";
+    ctx.beginPath();
+    ctx.arc(0, 32, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#fde68a";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Bridge
+    ctx.fillStyle = "#29170b";
+    roundRect(-14, 62, 28, 7, 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawMotor(mx, my, motor, label) {
+    ctx.save();
+    ctx.translate(mx, my);
+
+    // Motor housing
+    ctx.fillStyle = "#334155";
+    roundRect(-18, -16, 36, 32, 8);
+    ctx.fill();
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 2;
+    roundRect(-18, -16, 36, 32, 8);
+    ctx.stroke();
+
+    // Copper coil accents
+    ctx.fillStyle = "#d97706";
+    ctx.fillRect(-12, -10, 6, 20);
+    ctx.fillRect(6, -10, 6, 20);
+
+    // Spinning rotor / wheel hub
+    ctx.save();
+    ctx.rotate(motor.spin);
+    ctx.fillStyle = "#f8fafc";
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = motor.power > 0.1 ? "#38bdf8" : "#475569";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-9, 0);
+    ctx.lineTo(9, 0);
+    ctx.moveTo(0, -9);
+    ctx.lineTo(0, 9);
+    ctx.stroke();
+    ctx.restore();
+
+    // Motor status LED
+    const glow = Math.min(1, Math.abs(motor.power));
+    ctx.fillStyle = glow > 0.1 ? `rgba(56, 189, 248, ${0.4 + glow * 0.6})` : "#64748b";
+    ctx.beginPath();
+    ctx.arc(0, -21, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Label
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "bold 10px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(label, 0, 28);
+
+    ctx.restore();
+  }
+
+  function drawPlayerVehicle() {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.angle);
+
+    // Shadow on floor
+    ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+    ctx.beginPath();
+    ctx.ellipse(0, 34, 62, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Acoustic wooden chassis
+    const bodyGrad = ctx.createLinearGradient(0, -26, 0, 26);
+    bodyGrad.addColorStop(0, "#f59e0b");
+    bodyGrad.addColorStop(0.5, "#d97706");
+    bodyGrad.addColorStop(1, "#92400e");
+    ctx.fillStyle = bodyGrad;
+    roundRect(-player.width / 2, -player.height / 2, player.width, player.height, 16);
+    ctx.fill();
+
+    ctx.strokeStyle = "#451a03";
+    ctx.lineWidth = 3;
+    roundRect(-player.width / 2, -player.height / 2, player.width, player.height, 16);
+    ctx.stroke();
+
+    // Soundhole / potentiometer dial in the center
+    ctx.fillStyle = "#1e120b";
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#fde68a";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Potentiometer needle
+    const avgPower = (player.motorLeft.power + player.motorRight.power) * 0.5;
+    const needleAngle = -Math.PI * 0.75 + avgPower * Math.PI * 1.5;
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(needleAngle) * 10, Math.sin(needleAngle) * 10);
+    ctx.stroke();
+
+    // Two Motors (Left & Right)
+    drawMotor(-46, 20, player.motorLeft, "M1");
+    drawMotor(46, 20, player.motorRight, "M2");
+
+    ctx.restore();
+  }
+
+  function drawHUD() {
+    // Top-left title badge
+    ctx.fillStyle = "rgba(24, 15, 10, 0.76)";
+    roundRect(18, 16, 290, 56, 10);
+    ctx.fill();
+    ctx.strokeStyle = "#d97706";
+    ctx.lineWidth = 2;
+    roundRect(18, 16, 290, 56, 10);
+    ctx.stroke();
+
+    ctx.fillStyle = "#fef3c7";
+    ctx.font = "bold 20px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("Luthier Potentiometer", 34, 42);
+
+    ctx.fillStyle = "#fcd34d";
+    ctx.font = "12px sans-serif";
+    ctx.fillText("Dual-Motor Acoustic Workshop", 34, 60);
+
+    // Top-right dual motor telemetry
+    ctx.fillStyle = "rgba(24, 15, 10, 0.76)";
+    roundRect(W - 258, 16, 240, 66, 10);
+    ctx.fill();
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2;
+    roundRect(W - 258, 16, 240, 66, 10);
+    ctx.stroke();
+
+    drawMotorBar(W - 242, 32, "Motor 1 (L)", player.motorLeft.power);
+    drawMotorBar(W - 242, 56, "Motor 2 (R)", player.motorRight.power);
+
+    // Bottom-center controls hint
+    ctx.fillStyle = "rgba(24, 15, 10, 0.68)";
+    roundRect(W / 2 - 220, H - 40, 440, 28, 8);
+    ctx.fill();
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Controls: W/A/S/D or Arrow Keys to drive the dual-motor craft", W / 2, H - 21);
+  }
+
+  function drawMotorBar(x, y, label, power) {
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "bold 12px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(label, x, y + 10);
+
+    const barX = x + 84;
+    const barW = 122;
+    const barH = 11;
+    ctx.fillStyle = "#1e293b";
+    roundRect(barX, y, barW, barH, 5);
+    ctx.fill();
+
+    const pct = Math.min(1, Math.max(0, Math.abs(power)));
+    ctx.fillStyle = power >= 0 ? "#38bdf8" : "#f97316";
+    roundRect(barX, y, barW * pct, barH, 5);
+    ctx.fill();
+  }
+
+  function drawTitleOverlay() {
+    ctx.fillStyle = "rgba(18, 10, 6, 0.58)";
+    ctx.fillRect(0, 0, W, H);
+
+    const cardW = 540;
+    const cardH = 250;
+    const cardX = (W - cardW) / 2;
+    const cardY = (H - cardH) / 2 - 20;
+
+    ctx.fillStyle = "rgba(38, 22, 14, 0.94)";
+    roundRect(cardX, cardY, cardW, cardH, 18);
+    ctx.fill();
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 3;
+    roundRect(cardX, cardY, cardW, cardH, 18);
+    ctx.stroke();
+
+    ctx.fillStyle = "#fef3c7";
+    ctx.font = "bold 40px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Luthier Potentiometer", W / 2, cardY + 78);
+
+    ctx.fillStyle = "#fcd34d";
+    ctx.font = "16px sans-serif";
+    ctx.fillText("Pilot your dual-motor craft across the acoustic workshop", W / 2, cardY + 116);
+
+    // Start button
+    const btnW = 210;
+    const btnH = 48;
+    const btnX = W / 2 - btnW / 2;
+    const btnY = cardY + 154;
+
+    ctx.fillStyle = "#f59e0b";
+    roundRect(btnX, btnY, btnW, btnH, 10);
+    ctx.fill();
+
+    ctx.fillStyle = "#1c1008";
+    ctx.font = "bold 18px sans-serif";
+    ctx.fillText("Click or Press Space", W / 2, btnY + 30);
+  }
+
+  // --- Update & Main Loop ---
+
+  function update(dt) {
+    time += dt;
+
+    let throttle = 0;
+    let steer = 0;
+
+    if (gameState === "playing") {
+      if (keys["ArrowUp"] || keys["KeyW"]) throttle += 1;
+      if (keys["ArrowDown"] || keys["KeyS"]) throttle -= 0.7;
+      if (keys["ArrowLeft"] || keys["KeyA"]) steer -= 1;
+      if (keys["ArrowRight"] || keys["KeyD"]) steer += 1;
+    }
+
+    // Differential drive for two motors
+    player.motorLeft.targetPower = Math.max(-1, Math.min(1, throttle + steer * 0.65));
+    player.motorRight.targetPower = Math.max(-1, Math.min(1, throttle - steer * 0.65));
+
+    // Smooth motor response
+    player.motorLeft.power += (player.motorLeft.targetPower - player.motorLeft.power) * Math.min(1, dt * 8);
+    player.motorRight.power += (player.motorRight.targetPower - player.motorRight.power) * Math.min(1, dt * 8);
+
+    // Spin rotors
+    player.motorLeft.spin += (2 + Math.abs(player.motorLeft.power) * 16) * dt;
+    player.motorRight.spin += (2 + Math.abs(player.motorRight.power) * 16) * dt;
+
+    // Move vehicle
+    const thrustX = steer * 420;
+    const thrustY = -throttle * 420;
+
+    player.vx += thrustX * dt;
+    player.vy += thrustY * dt;
+
+    // Friction
+    const damping = Math.pow(0.08, dt);
+    player.vx *= damping;
+    player.vy *= damping;
+
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+
+    // Gentle tilt based on horizontal velocity
+    const targetAngle = Math.max(-0.18, Math.min(0.18, player.vx * 0.0006));
+    player.angle += (targetAngle - player.angle) * Math.min(1, dt * 10);
+
+    // Keep vehicle inside workshop bounds
+    const marginX = 72;
+    const minY = H * 0.36;
+    const maxY = H - 54;
+    if (player.x < marginX) {
+      player.x = marginX;
+      player.vx = 0;
+    } else if (player.x > W - marginX) {
+      player.x = W - marginX;
+      player.vx = 0;
+    }
+    if (player.y < minY) {
+      player.y = minY;
+      player.vy = 0;
+    } else if (player.y > maxY) {
+      player.y = maxY;
+      player.vy = 0;
+    }
+
+    // Spawn motor particles when motors are active
+    if (Math.abs(player.motorLeft.power) > 0.15 && Math.random() < 0.6) {
+      spawnParticle(
+        player.x - 46,
+        player.y + 24,
+        (Math.random() - 0.5) * 30,
+        35 + Math.random() * 40,
+        "#38bdf8",
+        2 + Math.random() * 2.5,
+        0.45
+      );
+    }
+    if (Math.abs(player.motorRight.power) > 0.15 && Math.random() < 0.6) {
+      spawnParticle(
+        player.x + 46,
+        player.y + 24,
+        (Math.random() - 0.5) * 30,
+        35 + Math.random() * 40,
+        "#f59e0b",
+        2 + Math.random() * 2.5,
+        0.45
+      );
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+      }
+    }
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+    drawWorkshopBackground();
+
+    // Draw particles
+    particles.forEach((p) => {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    drawPlayerVehicle();
+    drawHUD();
+
+    if (gameState === "title") {
+      drawTitleOverlay();
+    }
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
+})();
