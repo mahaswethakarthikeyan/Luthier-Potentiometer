@@ -251,6 +251,7 @@
     vx: 0,
     vy: 0,
     angle: 0,
+    hitFlash: 0,
     width: 116,
     height: 54,
     motorLeft: {
@@ -596,8 +597,9 @@
 
   function drawPlayerVehicle() {
     const bob = gameState === "playing" ? Math.sin(time * 6) * 2.5 : 0;
+    const shakeX = player.hitFlash > 0 ? Math.sin(time * 55) * 4 : 0;
     ctx.save();
-    ctx.translate(player.x, player.y + bob);
+    ctx.translate(player.x + shakeX, player.y + bob);
     ctx.rotate(player.angle);
 
     // Shadow on floor
@@ -608,9 +610,9 @@
 
     // Acoustic wooden chassis
     const bodyGrad = ctx.createLinearGradient(0, -26, 0, 26);
-    bodyGrad.addColorStop(0, "#f59e0b");
-    bodyGrad.addColorStop(0.5, "#d97706");
-    bodyGrad.addColorStop(1, "#92400e");
+    bodyGrad.addColorStop(0, player.hitFlash > 0 ? "#fca5a5" : "#fbbf24");
+    bodyGrad.addColorStop(0.5, player.hitFlash > 0 ? "#ef4444" : "#d97706");
+    bodyGrad.addColorStop(1, "#78350f");
     ctx.fillStyle = bodyGrad;
     roundRect(-player.width / 2, -player.height / 2, player.width, player.height, 16);
     ctx.fill();
@@ -619,6 +621,25 @@
     ctx.lineWidth = 3;
     roundRect(-player.width / 2, -player.height / 2, player.width, player.height, 16);
     ctx.stroke();
+
+    // Subtle acoustic string lines & brass tailpiece
+    ctx.strokeStyle = "rgba(254, 243, 199, 0.45)";
+    ctx.lineWidth = 1;
+    for (let sy = -8; sy <= 8; sy += 8) {
+      ctx.beginPath();
+      ctx.moveTo(-40, sy);
+      ctx.lineTo(38, sy);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#fde047";
+    roundRect(38, -10, 8, 20, 2);
+    ctx.fill();
+
+    // Warm front headlight glow
+    ctx.fillStyle = "rgba(253, 224, 71, 0.35)";
+    ctx.beginPath();
+    ctx.arc(player.width / 2 + 4, 0, 10, -Math.PI * 0.4, Math.PI * 0.4);
+    ctx.fill();
 
     // Soundhole / potentiometer dial in the center
     ctx.fillStyle = "#1e120b";
@@ -969,6 +990,20 @@
             const isAccurate = diff <= 4;
             const pts = 100 + (combo - 1) * 50 + (isAccurate ? 50 : 0);
             score += pts;
+            // Celebratory green/gold sparkle burst for correct voltage
+            for (let i = 0; i < 14; i++) {
+              const ang = (Math.PI * 2 * i) / 14;
+              const spd = 60 + Math.random() * 70;
+              spawnParticle(
+                player.x,
+                player.y,
+                Math.cos(ang) * spd,
+                Math.sin(ang) * spd,
+                i % 2 === 0 ? "#10b981" : "#fde047",
+                3.5,
+                0.55
+              );
+            }
             const accTag = isAccurate ? "Pinpoint! " : "";
             if (combo >= 2) {
               const timeBonus = currentLevel.number === 2 ? 1.5 : 3.0;
@@ -1039,6 +1074,10 @@
     player.x += player.vx * dt;
     player.y += player.vy * dt;
 
+    if (player.hitFlash > 0) {
+      player.hitFlash = Math.max(0, player.hitFlash - dt);
+    }
+
     // Gentle tilt based on horizontal velocity
     const targetAngle = Math.max(-0.18, Math.min(0.18, player.vx * 0.0006));
     player.angle += (targetAngle - player.angle) * Math.min(1, dt * 10);
@@ -1102,6 +1141,7 @@
 
         if (obs.hitTimer <= 0) {
           obs.hitTimer = 0.4;
+          player.hitFlash = 0.25;
           feedbackBanner = { text: "Bump! Steer around", color: "#f59e0b", timer: 1.2 };
           for (let i = 0; i < 6; i++) {
             spawnParticle(
