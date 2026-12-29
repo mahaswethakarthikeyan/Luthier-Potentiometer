@@ -7,9 +7,12 @@
   const W = canvas.width;
   const H = canvas.height;
 
-  // Game state: "title" | "playing" | "finished"
+  // Game state: "title" | "howto" | "playing" | "finished" | "gameover"
   let gameState = "title";
   let time = 0;
+  let score = 0;
+  let timeLeft = 45.0;
+  let lastProgressX = 0;
 
   const track = {
     y: H * 0.60,
@@ -25,25 +28,41 @@
     player.vy = 0;
     player.angle = 0;
     particles.length = 0;
+    score = 0;
+    timeLeft = 45.0;
+    lastProgressX = track.startX;
     gameState = "playing";
+  }
+
+  // Clickable UI buttons registry (populated during render for current state)
+  let uiButtons = [];
+
+  function registerButton(id, x, y, w, h, onClick) {
+    uiButtons.push({ id, x, y, w, h, onClick });
+  }
+
+  function getButtonAt(mx, my) {
+    for (let i = uiButtons.length - 1; i >= 0; i--) {
+      const b = uiButtons[i];
+      if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) {
+        return b;
+      }
+    }
+    return null;
   }
 
   // Input tracking
   const keys = Object.create(null);
   window.addEventListener("keydown", (e) => {
     keys[e.code] = true;
-    if ((gameState === "title" || gameState === "finished") && (e.code === "Space" || e.code === "Enter")) {
+    if ((gameState === "title" || gameState === "finished" || gameState === "gameover") && (e.code === "Space" || e.code === "Enter")) {
       resetRace();
+    } else if (gameState === "howto" && e.code === "Escape") {
+      gameState = "title";
     }
   });
   window.addEventListener("keyup", (e) => {
     keys[e.code] = false;
-  });
-
-  canvas.addEventListener("click", () => {
-    if (gameState === "title" || gameState === "finished") {
-      resetRace();
-    }
   });
 
   // Mouse state (in canvas coordinates)
@@ -121,16 +140,26 @@
     if (activeSlider !== null) {
       updateSliderFromMouse(mouse.x);
     }
+    const overBtn = getButtonAt(mouse.x, mouse.y) !== null;
+    const overSlider = gameState === "playing" && getSliderAt(mouse.x, mouse.y) !== null;
+    canvas.style.cursor = overBtn || overSlider ? "pointer" : "default";
   });
   canvas.addEventListener("mousedown", (e) => {
     updateMousePos(e);
-    const hit = getSliderAt(mouse.x, mouse.y);
-    if (hit !== null) {
-      activeSlider = hit;
-      updateSliderFromMouse(mouse.x);
+    const btn = getButtonAt(mouse.x, mouse.y);
+    if (btn) {
+      btn.onClick();
       return;
     }
-    mouse.down = true;
+    if (gameState === "playing") {
+      const hit = getSliderAt(mouse.x, mouse.y);
+      if (hit !== null) {
+        activeSlider = hit;
+        updateSliderFromMouse(mouse.x);
+        return;
+      }
+      mouse.down = true;
+    }
   });
   window.addEventListener("mouseup", () => {
     mouse.down = false;
@@ -543,13 +572,37 @@
     ctx.font = "12px sans-serif";
     ctx.fillText("Dual-Motor Acoustic Workshop", 34, 60);
 
-    // Top-right Potentiometer Sliders & Voltage Display
+    // Top-center Score & Countdown Timer
+    const hudW = 280;
+    const hudX = W / 2 - hudW / 2;
     ctx.fillStyle = "rgba(24, 15, 10, 0.84)";
-    roundRect(potPanel.x, potPanel.y, potPanel.w, potPanel.h, 12);
+    roundRect(hudX, 16, hudW, 56, 12);
+    ctx.fill();
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 2;
+    roundRect(hudX, 16, hudW, 56, 12);
+    ctx.stroke();
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "bold 11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("SCORE", hudX + 70, 34);
+    ctx.fillText("TIME LEFT", hudX + 210, 34);
+
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "bold 22px sans-serif";
+    ctx.fillText(`${Math.floor(score)}`, hudX + 70, 58);
+
+    ctx.fillStyle = timeLeft <= 10 ? "#ef4444" : "#34d399";
+    ctx.fillText(`${Math.max(0, timeLeft).toFixed(1)}s`, hudX + 210, 58);
+
+    // Top-right Potentiometer Sliders & Voltage Display + Balance Indicator
+    ctx.fillStyle = "rgba(24, 15, 10, 0.84)";
+    roundRect(potPanel.x, potPanel.y, potPanel.w, potPanel.h + 30, 12);
     ctx.fill();
     ctx.strokeStyle = "#38bdf8";
     ctx.lineWidth = 2;
-    roundRect(potPanel.x, potPanel.y, potPanel.w, potPanel.h, 12);
+    roundRect(potPanel.x, potPanel.y, potPanel.w, potPanel.h + 30, 12);
     ctx.stroke();
 
     ctx.fillStyle = "#fef3c7";
@@ -593,6 +646,29 @@
       ctx.stroke();
     }
 
+    // Voltage Balance Indicator
+    const diff = Math.abs(sliders[0].value - sliders[1].value);
+    let balLabel = "Balanced";
+    let balColor = "#10b981";
+    if (diff > 40) {
+      balLabel = "Unbalanced";
+      balColor = "#ef4444";
+    } else if (diff > 15) {
+      balLabel = "Slight Tilt";
+      balColor = "#f59e0b";
+    }
+
+    const balY = potPanel.y + potPanel.h + 6;
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "bold 12px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("Voltage Balance:", potPanel.x + 16, balY + 12);
+
+    ctx.fillStyle = balColor;
+    ctx.font = "bold 13px sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(balLabel, potPanel.x + potPanel.w - 16, balY + 12);
+
     // Bottom-center controls hint
     ctx.fillStyle = "rgba(24, 15, 10, 0.68)";
     roundRect(W / 2 - 280, H - 40, 560, 28, 8);
@@ -622,16 +698,34 @@
     ctx.fill();
   }
 
+  function drawButton(id, x, y, w, h, label, bgColor, textColor, onClick) {
+    const hovered = mouse.x >= x && mouse.x <= x + w && mouse.y >= y && mouse.y <= y + h;
+    ctx.fillStyle = hovered ? "#fde68a" : bgColor;
+    roundRect(x, y, w, h, 10);
+    ctx.fill();
+    ctx.strokeStyle = "#1c1008";
+    ctx.lineWidth = 2;
+    roundRect(x, y, w, h, 10);
+    ctx.stroke();
+
+    ctx.fillStyle = textColor;
+    ctx.font = "bold 18px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(label, x + w / 2, y + h / 2 + 6);
+
+    registerButton(id, x, y, w, h, onClick);
+  }
+
   function drawTitleOverlay() {
-    ctx.fillStyle = "rgba(18, 10, 6, 0.58)";
+    ctx.fillStyle = "rgba(18, 10, 6, 0.62)";
     ctx.fillRect(0, 0, W, H);
 
-    const cardW = 540;
-    const cardH = 250;
+    const cardW = 560;
+    const cardH = 290;
     const cardX = (W - cardW) / 2;
-    const cardY = (H - cardH) / 2 - 20;
+    const cardY = (H - cardH) / 2 - 10;
 
-    ctx.fillStyle = "rgba(38, 22, 14, 0.94)";
+    ctx.fillStyle = "rgba(38, 22, 14, 0.95)";
     roundRect(cardX, cardY, cardW, cardH, 18);
     ctx.fill();
     ctx.strokeStyle = "#f59e0b";
@@ -640,27 +734,63 @@
     ctx.stroke();
 
     ctx.fillStyle = "#fef3c7";
-    ctx.font = "bold 40px sans-serif";
+    ctx.font = "bold 42px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("Luthier Potentiometer", W / 2, cardY + 78);
+    ctx.fillText("Luthier Potentiometer", W / 2, cardY + 76);
 
     ctx.fillStyle = "#fcd34d";
     ctx.font = "16px sans-serif";
-    ctx.fillText("Pilot your dual-motor craft across the acoustic workshop", W / 2, cardY + 116);
+    ctx.fillText("Balance your dual motors and race across the acoustic workshop!", W / 2, cardY + 116);
 
-    // Start button
-    const btnW = 210;
-    const btnH = 48;
-    const btnX = W / 2 - btnW / 2;
-    const btnY = cardY + 154;
+    drawButton("start", W / 2 - 190, cardY + 168, 175, 50, "Start Game", "#f59e0b", "#1c1008", () => {
+      resetRace();
+    });
+    drawButton("howto", W / 2 + 15, cardY + 168, 175, 50, "How to Play", "#38bdf8", "#082f49", () => {
+      gameState = "howto";
+    });
+  }
 
-    ctx.fillStyle = "#f59e0b";
-    roundRect(btnX, btnY, btnW, btnH, 10);
+  function drawHowToPlayOverlay() {
+    ctx.fillStyle = "rgba(18, 10, 6, 0.70)";
+    ctx.fillRect(0, 0, W, H);
+
+    const cardW = 600;
+    const cardH = 340;
+    const cardX = (W - cardW) / 2;
+    const cardY = (H - cardH) / 2 - 10;
+
+    ctx.fillStyle = "rgba(38, 22, 14, 0.96)";
+    roundRect(cardX, cardY, cardW, cardH, 18);
     ctx.fill();
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 3;
+    roundRect(cardX, cardY, cardW, cardH, 18);
+    ctx.stroke();
 
-    ctx.fillStyle = "#1c1008";
-    ctx.font = "bold 18px sans-serif";
-    ctx.fillText("Click or Press Space", W / 2, btnY + 30);
+    ctx.fillStyle = "#fef3c7";
+    ctx.font = "bold 32px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("How to Play", W / 2, cardY + 56);
+
+    const lines = [
+      "1. Use W/A/S/D, Arrow Keys, or hold Mouse to steer around obstacles.",
+      "2. Drag the two Potentiometer Sliders to balance Motor 1 & Motor 2.",
+      "3. Combined voltage is always 100% — keep it Balanced for top speed!",
+      "4. Reach the checkered Finish Line before the 45s timer runs out.",
+    ];
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "16px sans-serif";
+    ctx.textAlign = "left";
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, cardX + 38, cardY + 112 + idx * 36);
+    });
+
+    drawButton("back", W / 2 - 185, cardY + 266, 170, 48, "Back", "#94a3b8", "#0f172a", () => {
+      gameState = "title";
+    });
+    drawButton("startFromHowto", W / 2 + 15, cardY + 266, 170, 48, "Start Game", "#f59e0b", "#1c1008", () => {
+      resetRace();
+    });
   }
 
   // --- Update & Main Loop ---
@@ -695,8 +825,23 @@
         }
       }
 
+      // Countdown timer & score
+      timeLeft -= dt;
+      if (player.x > lastProgressX) {
+        score += (player.x - lastProgressX) * 0.5 * balanceBonus;
+        lastProgressX = player.x;
+      }
+
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        gameState = "gameover";
+        player.vx = 0;
+        player.vy = 0;
+      }
+
       // Check finish line
       if (player.x + player.width / 2 >= track.finishX) {
+        score += Math.round(timeLeft * 15);
         gameState = "finished";
         player.vx = 0;
         player.vy = 0;
@@ -901,19 +1046,19 @@
     }
   }
 
-  function drawFinishOverlay() {
-    ctx.fillStyle = "rgba(18, 10, 6, 0.55)";
+  function drawEndOverlay(isWin) {
+    ctx.fillStyle = "rgba(18, 10, 6, 0.62)";
     ctx.fillRect(0, 0, W, H);
 
-    const cardW = 480;
-    const cardH = 210;
+    const cardW = 500;
+    const cardH = 240;
     const cardX = (W - cardW) / 2;
-    const cardY = (H - cardH) / 2 - 20;
+    const cardY = (H - cardH) / 2 - 15;
 
-    ctx.fillStyle = "rgba(38, 22, 14, 0.94)";
+    ctx.fillStyle = "rgba(38, 22, 14, 0.95)";
     roundRect(cardX, cardY, cardW, cardH, 18);
     ctx.fill();
-    ctx.strokeStyle = "#10b981";
+    ctx.strokeStyle = isWin ? "#10b981" : "#ef4444";
     ctx.lineWidth = 3;
     roundRect(cardX, cardY, cardW, cardH, 18);
     ctx.stroke();
@@ -921,27 +1066,22 @@
     ctx.fillStyle = "#fef3c7";
     ctx.font = "bold 36px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("Finish Line Reached!", W / 2, cardY + 72);
+    ctx.fillText(isWin ? "Finish Line Reached!" : "Time's Up!", W / 2, cardY + 68);
 
-    ctx.fillStyle = "#6ee7b7";
-    ctx.font = "16px sans-serif";
-    ctx.fillText("You completed the workshop race!", W / 2, cardY + 110);
+    ctx.fillStyle = isWin ? "#6ee7b7" : "#fca5a5";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText(`Final Score: ${Math.floor(score)}`, W / 2, cardY + 114);
 
-    const btnW = 220;
-    const btnH = 46;
-    const btnX = W / 2 - btnW / 2;
-    const btnY = cardY + 136;
-
-    ctx.fillStyle = "#10b981";
-    roundRect(btnX, btnY, btnW, btnH, 10);
-    ctx.fill();
-
-    ctx.fillStyle = "#06281e";
-    ctx.font = "bold 17px sans-serif";
-    ctx.fillText("Click or Space to Race Again", W / 2, btnY + 29);
+    drawButton("playAgain", W / 2 - 185, cardY + 156, 170, 48, "Play Again", "#10b981", "#06281e", () => {
+      resetRace();
+    });
+    drawButton("mainMenu", W / 2 + 15, cardY + 156, 170, 48, "Main Menu", "#94a3b8", "#0f172a", () => {
+      gameState = "title";
+    });
   }
 
   function render() {
+    uiButtons = [];
     ctx.clearRect(0, 0, W, H);
     drawWorkshopBackground();
     drawRacingTrack();
@@ -962,8 +1102,12 @@
 
     if (gameState === "title") {
       drawTitleOverlay();
+    } else if (gameState === "howto") {
+      drawHowToPlayOverlay();
     } else if (gameState === "finished") {
-      drawFinishOverlay();
+      drawEndOverlay(true);
+    } else if (gameState === "gameover") {
+      drawEndOverlay(false);
     }
   }
 
