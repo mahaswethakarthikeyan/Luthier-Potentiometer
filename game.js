@@ -40,7 +40,7 @@
       currentLevel = { number: 2, name: "Advanced Soundboard" };
       track.y = H * 0.56;
       track.h = H * 0.30;
-      timeLeft = 65.0;
+      timeLeft = 52.0;
       obstacles.length = 0;
       obstacles.push(
         { x: 240, y: track.y + 30, baseY: track.y + 55, range: 32, speed: 1.5, phase: 0, w: 62, h: 40, color: "#8b5a2b", label: "Bench", hitTimer: 0 },
@@ -914,8 +914,8 @@
     let steer = 0;
 
     if (gameState === "playing") {
-      // Slow, comfortable automatic forward racing speed (slightly brisker in Level 2)
-      const forwardBase = currentLevel.number === 2 ? 82 : 75;
+      // Slow, comfortable automatic forward racing speed (slightly faster in Level 2)
+      const forwardBase = currentLevel.number === 2 ? 94 : 75;
       const m1Scale = sliders[0].value / 100;
       const m2Scale = sliders[1].value / 100;
       const balanceBonus = 1 - Math.abs(m1Scale - m2Scale) * 0.25;
@@ -965,9 +965,10 @@
             score += pts;
             const accTag = isAccurate ? "Pinpoint! " : "";
             if (combo >= 2) {
-              timeLeft += 3.0;
+              const timeBonus = currentLevel.number === 2 ? 1.5 : 3.0;
+              timeLeft += timeBonus;
               feedbackBanner = {
-                text: `${accTag}${combo}x Combo! +${pts} & +3s`,
+                text: `${accTag}${combo}x Combo! +${pts} & +${timeBonus}s`,
                 color: "#10b981",
                 timer: 2.5,
               };
