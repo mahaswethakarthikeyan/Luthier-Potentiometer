@@ -36,6 +36,61 @@
     down: false,
   };
 
+  // Potentiometer sliders (combined voltage always equals 100%)
+  const potPanel = {
+    x: W - 328,
+    y: 16,
+    w: 310,
+    h: 126,
+  };
+  const sliders = [
+    {
+      id: "m1",
+      label: "Motor 1 (L)",
+      x: potPanel.x + 16,
+      y: potPanel.y + 46,
+      w: 190,
+      h: 12,
+      value: 50, // percentage 0..100
+      color: "#38bdf8",
+    },
+    {
+      id: "m2",
+      label: "Motor 2 (R)",
+      x: potPanel.x + 16,
+      y: potPanel.y + 92,
+      w: 190,
+      h: 12,
+      value: 50, // percentage 0..100
+      color: "#f59e0b",
+    },
+  ];
+  let activeSlider = null;
+
+  function setSliderValue(sliderIndex, pct) {
+    const clamped = Math.round(Math.max(0, Math.min(100, pct)));
+    const otherIndex = sliderIndex === 0 ? 1 : 0;
+    sliders[sliderIndex].value = clamped;
+    sliders[otherIndex].value = 100 - clamped;
+  }
+
+  function getSliderAt(mx, my) {
+    for (let i = 0; i < sliders.length; i++) {
+      const s = sliders[i];
+      if (mx >= s.x - 12 && mx <= s.x + s.w + 12 && my >= s.y - 16 && my <= s.y + s.h + 16) {
+        return i;
+      }
+    }
+    return null;
+  }
+
+  function updateSliderFromMouse(mx) {
+    if (activeSlider === null) return;
+    const s = sliders[activeSlider];
+    const ratio = (mx - s.x) / s.w;
+    setSliderValue(activeSlider, ratio * 100);
+  }
+
   function updateMousePos(e) {
     const rect = canvas.getBoundingClientRect();
     const scaleX = W / rect.width;
@@ -44,16 +99,29 @@
     mouse.y = (e.clientY - rect.top) * scaleY;
   }
 
-  canvas.addEventListener("mousemove", updateMousePos);
+  canvas.addEventListener("mousemove", (e) => {
+    updateMousePos(e);
+    if (activeSlider !== null) {
+      updateSliderFromMouse(mouse.x);
+    }
+  });
   canvas.addEventListener("mousedown", (e) => {
     updateMousePos(e);
+    const hit = getSliderAt(mouse.x, mouse.y);
+    if (hit !== null) {
+      activeSlider = hit;
+      updateSliderFromMouse(mouse.x);
+      return;
+    }
     mouse.down = true;
   });
   window.addEventListener("mouseup", () => {
     mouse.down = false;
+    activeSlider = null;
   });
   canvas.addEventListener("mouseleave", () => {
     mouse.down = false;
+    activeSlider = null;
   });
 
   // Basic workshop obstacles for collision detection
@@ -458,17 +526,55 @@
     ctx.font = "12px sans-serif";
     ctx.fillText("Dual-Motor Acoustic Workshop", 34, 60);
 
-    // Top-right dual motor telemetry
-    ctx.fillStyle = "rgba(24, 15, 10, 0.76)";
-    roundRect(W - 258, 16, 240, 66, 10);
+    // Top-right Potentiometer Sliders & Voltage Display
+    ctx.fillStyle = "rgba(24, 15, 10, 0.84)";
+    roundRect(potPanel.x, potPanel.y, potPanel.w, potPanel.h, 12);
     ctx.fill();
     ctx.strokeStyle = "#38bdf8";
     ctx.lineWidth = 2;
-    roundRect(W - 258, 16, 240, 66, 10);
+    roundRect(potPanel.x, potPanel.y, potPanel.w, potPanel.h, 12);
     ctx.stroke();
 
-    drawMotorBar(W - 242, 32, "Motor 1 (L)", player.motorLeft.power);
-    drawMotorBar(W - 242, 56, "Motor 2 (R)", player.motorRight.power);
+    ctx.fillStyle = "#fef3c7";
+    ctx.font = "bold 13px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("Potentiometers (Total: 100%)", potPanel.x + 16, potPanel.y + 22);
+
+    for (let i = 0; i < sliders.length; i++) {
+      const s = sliders[i];
+      // Label & voltage percentage
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(s.label, s.x, s.y - 8);
+
+      ctx.fillStyle = s.color;
+      ctx.font = "bold 14px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(`${s.value}%`, potPanel.x + potPanel.w - 16, s.y + 10);
+
+      // Slider track
+      ctx.fillStyle = "#1e293b";
+      roundRect(s.x, s.y, s.w, s.h, 6);
+      ctx.fill();
+
+      // Slider fill
+      const fillW = (s.value / 100) * s.w;
+      ctx.fillStyle = s.color;
+      roundRect(s.x, s.y, fillW, s.h, 6);
+      ctx.fill();
+
+      // Slider knob
+      const knobX = s.x + fillW;
+      const knobY = s.y + s.h / 2;
+      ctx.fillStyle = activeSlider === i ? "#ffffff" : "#f8fafc";
+      ctx.beginPath();
+      ctx.arc(knobX, knobY, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
 
     // Bottom-center controls hint
     ctx.fillStyle = "rgba(24, 15, 10, 0.68)";
@@ -569,9 +675,11 @@
     steer = Math.max(-1, Math.min(1, steer));
     throttle = Math.max(-1, Math.min(1, throttle));
 
-    // Differential drive for two motors
-    player.motorLeft.targetPower = Math.max(-1, Math.min(1, throttle + steer * 0.65));
-    player.motorRight.targetPower = Math.max(-1, Math.min(1, throttle - steer * 0.65));
+    // Differential drive for two motors weighted by potentiometer voltages
+    const m1Scale = sliders[0].value / 100;
+    const m2Scale = sliders[1].value / 100;
+    player.motorLeft.targetPower = Math.max(-1, Math.min(1, (throttle + steer * 0.65) * (0.4 + m1Scale * 1.2)));
+    player.motorRight.targetPower = Math.max(-1, Math.min(1, (throttle - steer * 0.65) * (0.4 + m2Scale * 1.2)));
 
     // Smooth motor response
     player.motorLeft.power += (player.motorLeft.targetPower - player.motorLeft.power) * Math.min(1, dt * 8);
