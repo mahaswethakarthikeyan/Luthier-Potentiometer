@@ -26,6 +26,13 @@
     finishX: W - 115,
   };
 
+  const checkpoints = [
+    { x: 420, targetM1: 50, tolerance: 15, passed: false, matched: false },
+    { x: 760, targetM1: 60, tolerance: 15, passed: false, matched: false },
+  ];
+
+  let feedbackBanner = { text: "", color: "#10b981", timer: 0 };
+
   function resetRace() {
     player.x = track.startX;
     player.y = track.y + track.h * 0.5;
@@ -36,6 +43,11 @@
     score = 0;
     timeLeft = 60.0;
     lastProgressX = track.startX;
+    feedbackBanner.timer = 0;
+    checkpoints.forEach((cp) => {
+      cp.passed = false;
+      cp.matched = false;
+    });
     gameState = "playing";
   }
 
@@ -671,6 +683,25 @@
     ctx.textAlign = "right";
     ctx.fillText(balLabel, potPanel.x + potPanel.w - 16, balY + 12);
 
+    // Floating green/gentle feedback banner
+    if (feedbackBanner.timer > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, feedbackBanner.timer * 1.5);
+      ctx.fillStyle = "rgba(24, 15, 10, 0.88)";
+      roundRect(W / 2 - 150, 84, 300, 36, 10);
+      ctx.fill();
+      ctx.strokeStyle = feedbackBanner.color;
+      ctx.lineWidth = 2;
+      roundRect(W / 2 - 150, 84, 300, 36, 10);
+      ctx.stroke();
+
+      ctx.fillStyle = feedbackBanner.color;
+      ctx.font = "bold 16px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(feedbackBanner.text, W / 2, 108);
+      ctx.restore();
+    }
+
     // Bottom-center controls hint
     ctx.fillStyle = "rgba(24, 15, 10, 0.68)";
     roundRect(W / 2 - 280, H - 40, 560, 28, 8);
@@ -841,6 +872,27 @@
         player.vy = 0;
       }
 
+      // Check voltage balance checkpoints
+      for (const cp of checkpoints) {
+        if (!cp.passed && player.x >= cp.x) {
+          cp.passed = true;
+          const diff = Math.abs(sliders[0].value - cp.targetM1);
+          if (diff <= cp.tolerance) {
+            cp.matched = true;
+            score += 100;
+            feedbackBanner = { text: "Great Balance! +100", color: "#10b981", timer: 2.2 };
+          } else {
+            cp.matched = false;
+            score += 25;
+            feedbackBanner = { text: "Close! Keep Going +25", color: "#fcd34d", timer: 2.0 };
+          }
+        }
+      }
+
+      if (feedbackBanner.timer > 0) {
+        feedbackBanner.timer = Math.max(0, feedbackBanner.timer - dt);
+      }
+
       // Check finish line
       if (player.x + player.width / 2 >= track.finishX) {
         score += Math.round(timeLeft * 15);
@@ -1001,6 +1053,37 @@
     // Start line
     ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
     ctx.fillRect(track.startX + 40, track.y + 6, 6, track.h - 12);
+
+    // Voltage Balance Checkpoints
+    for (const cp of checkpoints) {
+      const gateColor = cp.passed ? (cp.matched ? "#10b981" : "#f59e0b") : "#38bdf8";
+      ctx.save();
+      ctx.strokeStyle = gateColor;
+      ctx.lineWidth = 4;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(cp.x, track.y + 6);
+      ctx.lineTo(cp.x, track.y + track.h - 6);
+      ctx.stroke();
+      ctx.restore();
+
+      // Checkpoint badge above track
+      ctx.fillStyle = "rgba(24, 15, 10, 0.85)";
+      roundRect(cp.x - 68, track.y - 34, 136, 26, 6);
+      ctx.fill();
+      ctx.strokeStyle = gateColor;
+      ctx.lineWidth = 2;
+      roundRect(cp.x - 68, track.y - 34, 136, 26, 6);
+      ctx.stroke();
+
+      ctx.fillStyle = cp.passed && cp.matched ? "#6ee7b7" : "#fef3c7";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      const label = cp.passed
+        ? (cp.matched ? "Balanced! ✓" : "Passed")
+        : `M1: ${cp.targetM1}% ±${cp.tolerance}%`;
+      ctx.fillText(label, cp.x, track.y - 17);
+    }
 
     // Visible checkered Finish Line
     const sq = 14;
